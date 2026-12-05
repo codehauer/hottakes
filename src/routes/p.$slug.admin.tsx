@@ -1,0 +1,401 @@
+import { useEffect, useState } from 'react'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { VStack } from '@astryxdesign/core/VStack'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Text } from '@astryxdesign/core/Text'
+import { Card } from '@astryxdesign/core/Card'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { Button } from '@astryxdesign/core/Button'
+import { Switch } from '@astryxdesign/core/Switch'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Badge } from '@astryxdesign/core/Badge'
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
+import {
+  deleteQuestion,
+  getAdminSurvey,
+  moveQuestion,
+  resetResponses,
+  saveQuestion,
+  updateSurvey,
+} from '~/lib/api'
+import { useI18n, type Translate } from '~/lib/i18n'
+import { rememberParty } from '~/lib/myParties'
+import { CopyLink, QrCode, useAbsoluteUrl } from '~/components/ShareTools'
+import type { AdminSurvey, ChoiceConfig, ChoiceOption, Question, QuestionType, SliderConfig, TextConfig } from '~/lib/types'
+import { ErrorView } from './__root'
+
+export const Route = createFileRoute('/p/$slug/admin')({
+  validateSearch: (s: Record<string, unknown>) => ({ key: typeof s.key === 'string' ? s.key : '' }),
+  loaderDeps: ({ search }) => ({ key: search.key }),
+  loader: ({ params, deps }) => getAdminSurvey({ data: { slug: params.slug, key: deps.key } }),
+  head: () => ({ meta: [{ name: 'robots', content: 'noindex' }] }),
+  component: AdminPage,
+})
+
+function AdminPage() {
+  const { t } = useI18n()
+  const { survey } = Route.useLoaderData()
+  const { key } = Route.useSearch()
+
+  useEffect(() => {
+    if (survey) rememberParty(survey.slug, key)
+  }, [survey, key])
+
+  if (!survey) return <ErrorView message={t('admin.notFound')} emoji="🔒" />
+
+  return (
+    <div className="ht-page">
+      <VStack gap={5}>
+        <VStack gap={2}>
+          <Text color="secondary">{t('admin.title')}</Text>
+          <Heading level={1}>{survey.title}</Heading>
+          <HStack gap={2}>
+            <Badge variant={survey.isOpen ? 'success' : 'neutral'} label={t('admin.responses', { n: survey.responseCount })} />
+          </HStack>
+        </VStack>
+        <Banner status="warning" title={t('admin.secretWarning')} />
+        <ShareCard survey={survey} />
+        <SettingsCard survey={survey} adminKey={key} />
+        <QuestionsCard survey={survey} adminKey={key} />
+        <DangerZone survey={survey} adminKey={key} />
+      </VStack>
+    </div>
+  )
+}
+
+function ShareCard({ survey }: { survey: AdminSurvey }) {
+  const { t } = useI18n()
+  const guestUrl = useAbsoluteUrl(`/p/${survey.slug}`)
+  const dashboardUrl = useAbsoluteUrl(`/p/${survey.slug}/results`)
+  return (
+    <Card padding={5}>
+      <VStack gap={3}>
+        <Heading level={2}>
+          {t('admin.share')}
+        </Heading>
+        <Text color="secondary">{t('admin.shareHint')}</Text>
+        <HStack gap={5} wrap="wrap" align="start">
+          <QrCode url={guestUrl} fileName={`hottakes-${survey.slug}.png`} />
+          <VStack gap={3}>
+            <CopyLink label={t('admin.guestLink')} url={guestUrl} />
+            <CopyLink label={t('admin.dashboardLink')} url={dashboardUrl} />
+          </VStack>
+        </HStack>
+      </VStack>
+    </Card>
+  )
+}
+
+function SettingsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: string }) {
+  const { t } = useI18n()
+  const router = useRouter()
+  const [title, setTitle] = useState(survey.title)
+  const [description, setDescription] = useState(survey.description)
+  const [saved, setSaved] = useState(false)
+
+  const patch = async (p: Record<string, unknown>) => {
+    await updateSurvey({ data: { slug: survey.slug, key: adminKey, ...p } })
+    await router.invalidate()
+  }
+
+  return (
+    <Card padding={5}>
+      <VStack gap={4}>
+        <Heading level={2}>
+          {t('admin.settings')}
+        </Heading>
+        <TextInput label={t('admin.partyTitle')} value={title} onChange={setTitle} />
+        <TextArea label={t('admin.description')} value={description} onChange={setDescription} rows={2} isOptional />
+        <HStack gap={2} align="center">
+          <Button
+            variant="secondary"
+            label={t('admin.save')}
+            clickAction={async () => {
+              await patch({ title, description })
+              setSaved(true)
+              setTimeout(() => setSaved(false), 1500)
+            }}
+          />
+          {saved && <Text color="secondary">✓ {t('admin.saved')}</Text>}
+        </HStack>
+        <Switch label={t('admin.isOpen')} value={survey.isOpen} changeAction={(v) => patch({ isOpen: v })} />
+        <Switch
+          label={t('admin.allowMultiple')}
+          description={t('admin.allowMultipleHint')}
+          value={survey.allowMultiple}
+          changeAction={(v) => patch({ allowMultiple: v })}
+        />
+        <Switch
+          label={`${t('admin.trinity')} 🚬😈🐭`}
+          description={t('admin.trinityHint')}
+          value={survey.trinityEnabled}
+          changeAction={(v) => patch({ trinityEnabled: v })}
+        />
+      </VStack>
+    </Card>
+  )
+}
+
+function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: string }) {
+  const { t } = useI18n()
+  const router = useRouter()
+  const [editingId, setEditingId] = useState<number | 'new' | null>(null)
+  const base = { slug: survey.slug, key: adminKey }
+
+  return (
+    <Card padding={5}>
+      <VStack gap={4}>
+        <Heading level={2}>
+          {t('admin.questions')}
+        </Heading>
+        {survey.questions.length === 0 && <Text color="secondary">{t('admin.noQuestions')}</Text>}
+        {survey.questions.map((q, i) =>
+          editingId === q.id ? (
+            <QuestionEditor
+              key={q.id}
+              initial={q}
+              onCancel={() => setEditingId(null)}
+              onSave={async (draft) => {
+                await saveQuestion({ data: { ...base, question: { ...draft, id: q.id } } })
+                setEditingId(null)
+                await router.invalidate()
+              }}
+            />
+          ) : (
+            <Card key={q.id} padding={3} variant="muted">
+              <HStack gap={2} justify="between" align="center" wrap="wrap">
+                <VStack gap={1}>
+                  <Text weight="semibold">
+                    {i + 1}. {q.prompt}
+                  </Text>
+                  <HStack gap={1}>
+                    <Badge variant="neutral" label={t(`admin.type.${q.type}`)} />
+                  </HStack>
+                </VStack>
+                <HStack gap={1}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    label={t('admin.moveUp')}
+                    isIconOnly
+                    icon="↑"
+                    isDisabled={i === 0}
+                    clickAction={async () => {
+                      await moveQuestion({ data: { ...base, id: q.id, direction: 'up' } })
+                      await router.invalidate()
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    label={t('admin.moveDown')}
+                    isIconOnly
+                    icon="↓"
+                    isDisabled={i === survey.questions.length - 1}
+                    clickAction={async () => {
+                      await moveQuestion({ data: { ...base, id: q.id, direction: 'down' } })
+                      await router.invalidate()
+                    }}
+                  />
+                  <Button size="sm" variant="secondary" label={t('admin.edit')} onClick={() => setEditingId(q.id)} />
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    label={t('admin.delete')}
+                    clickAction={async () => {
+                      if (!confirm(t('admin.confirmDelete'))) return
+                      await deleteQuestion({ data: { ...base, id: q.id } })
+                      await router.invalidate()
+                    }}
+                  />
+                </HStack>
+              </HStack>
+            </Card>
+          ),
+        )}
+        {editingId === 'new' ? (
+          <QuestionEditor
+            onCancel={() => setEditingId(null)}
+            onSave={async (draft) => {
+              await saveQuestion({ data: { ...base, question: draft } })
+              setEditingId(null)
+              await router.invalidate()
+            }}
+          />
+        ) : (
+          <HStack>
+            <Button variant="primary" label={`+ ${t('admin.addQuestion')}`} onClick={() => setEditingId('new')} />
+          </HStack>
+        )}
+      </VStack>
+    </Card>
+  )
+}
+
+interface Draft {
+  type: QuestionType
+  prompt: string
+  slider: SliderConfig
+  options: ChoiceOption[]
+  placeholder: string
+}
+
+let tmpCounter = 0
+const tmpOption = (): ChoiceOption => ({ id: `new${++tmpCounter}`, label: '' })
+
+function draftFrom(q: Question | undefined, t: Translate): Draft {
+  return {
+    type: q?.type ?? 'slider',
+    prompt: q?.prompt ?? '',
+    slider:
+      q?.type === 'slider'
+        ? (q.config as SliderConfig)
+        : { leftLabel: t('admin.leftDefault'), midLabel: t('admin.midDefault'), rightLabel: t('admin.rightDefault') },
+    options:
+      q && (q.type === 'radio' || q.type === 'checkbox') ? (q.config as ChoiceConfig).options : [tmpOption(), tmpOption()],
+    placeholder: q?.type === 'text' ? (q.config as TextConfig).placeholder : '',
+  }
+}
+
+function QuestionEditor({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial?: Question
+  onSave: (q: { type: QuestionType; prompt: string; config: unknown }) => Promise<void>
+  onCancel: () => void
+}) {
+  const { t } = useI18n()
+  const [d, setD] = useState(() => draftFrom(initial, t))
+  const [error, setError] = useState<string>()
+  const update = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }))
+  const setOption = (i: number, label: string) => update({ options: d.options.map((o, j) => (j === i ? { ...o, label } : o)) })
+
+  const save = async () => {
+    if (!d.prompt.trim()) return setError(t('admin.promptRequired'))
+    const isChoice = d.type === 'radio' || d.type === 'checkbox'
+    const options = d.options.filter((o) => o.label.trim())
+    if (isChoice && options.length < 2) return setError(t('admin.minOptions'))
+    setError(undefined)
+    const config =
+      d.type === 'slider'
+        ? d.slider
+        : isChoice
+          ? { options: options.map((o) => ({ ...o, id: o.id.startsWith('new') ? undefined : o.id })) }
+          : { placeholder: d.placeholder }
+    await onSave({ type: d.type, prompt: d.prompt, config })
+  }
+
+  return (
+    <Card padding={4} variant="muted">
+      <VStack gap={4}>
+        <Heading level={3}>
+          {initial ? t('admin.editQuestion') : t('admin.addQuestion')}
+        </Heading>
+        <RadioList
+          label={t('admin.type')}
+          orientation="horizontal"
+          value={d.type}
+          onChange={(v) => update({ type: v as QuestionType })}
+        >
+          {(['slider', 'radio', 'checkbox', 'text'] as const).map((type) => (
+            <RadioListItem key={type} value={type} label={t(`admin.type.${type}`)} />
+          ))}
+        </RadioList>
+        <TextArea
+          label={t('admin.prompt')}
+          value={d.prompt}
+          placeholder={t('admin.promptPlaceholder')}
+          rows={2}
+          onChange={(prompt) => update({ prompt })}
+          hasAutoFocus
+        />
+
+        {d.type === 'slider' && (
+          <HStack gap={2} wrap="wrap">
+            {(['leftLabel', 'midLabel', 'rightLabel'] as const).map((k) => (
+              <TextInput
+                key={k}
+                label={t(`admin.${k}`)}
+                value={d.slider[k]}
+                onChange={(v) => update({ slider: { ...d.slider, [k]: v } })}
+              />
+            ))}
+          </HStack>
+        )}
+
+        {(d.type === 'radio' || d.type === 'checkbox') && (
+          <VStack gap={2}>
+            <Text weight="semibold">{t('admin.options')}</Text>
+            {d.options.map((o, i) => (
+              <HStack key={o.id} gap={2} align="end">
+                <TextInput
+                  label={t('admin.option', { n: i + 1 })}
+                  isLabelHidden
+                  placeholder={t('admin.option', { n: i + 1 })}
+                  value={o.label}
+                  onChange={(v) => setOption(i, v)}
+                  onEnter={() => i === d.options.length - 1 && update({ options: [...d.options, tmpOption()] })}
+                  width="100%"
+                />
+                <Button
+                  variant="ghost"
+                  label={t('admin.removeOption')}
+                  isIconOnly
+                  icon="✕"
+                  isDisabled={d.options.length <= 2}
+                  onClick={() => update({ options: d.options.filter((_, j) => j !== i) })}
+                />
+              </HStack>
+            ))}
+            <HStack>
+              <Button
+                size="sm"
+                variant="secondary"
+                label={`+ ${t('admin.addOption')}`}
+                onClick={() => update({ options: [...d.options, tmpOption()] })}
+              />
+            </HStack>
+          </VStack>
+        )}
+
+        {d.type === 'text' && (
+          <TextInput
+            label={t('admin.placeholder')}
+            isOptional
+            value={d.placeholder}
+            onChange={(placeholder) => update({ placeholder })}
+          />
+        )}
+
+        {error && <Banner status="error" title={error} />}
+        <HStack gap={2}>
+          <Button variant="primary" label={t('admin.save')} clickAction={save} />
+          <Button variant="ghost" label={t('admin.cancel')} onClick={onCancel} />
+        </HStack>
+      </VStack>
+    </Card>
+  )
+}
+
+function DangerZone({ survey, adminKey }: { survey: AdminSurvey; adminKey: string }) {
+  const { t } = useI18n()
+  const router = useRouter()
+  if (survey.responseCount === 0) return null
+  return (
+    <HStack>
+      <Button
+        variant="destructive"
+        label={t('admin.resetResponses')}
+        clickAction={async () => {
+          if (!confirm(t('admin.confirmReset'))) return
+          await resetResponses({ data: { slug: survey.slug, key: adminKey } })
+          await router.invalidate()
+        }}
+      />
+    </HStack>
+  )
+}

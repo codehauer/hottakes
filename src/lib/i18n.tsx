@@ -1,0 +1,290 @@
+import { createContext, useContext, type ReactNode } from 'react'
+
+export type Lang = 'de' | 'en'
+export const LANGS: Lang[] = ['de', 'en']
+
+const en = {
+  appName: 'Hot Takes',
+  tagline: 'The party survey for controversial opinions',
+  'nav.home': 'Home',
+  'pref.language': 'Language',
+  'pref.theme': 'Theme',
+  'pref.theme.system': 'Auto',
+  'pref.theme.light': 'Light',
+  'pref.theme.dark': 'Dark',
+
+  'home.intro':
+    'Write down the hot takes and questions you always wanted to ask in public. Share the QR code at your party, watch the answers roll in on a live dashboard.',
+  'home.create': 'Throw a party',
+  'home.title': 'Party name',
+  'home.titlePlaceholder': "Julia's 30th",
+  'home.createButton': 'Create survey',
+  'home.myParties': 'Your parties',
+  'home.myPartiesHint': 'Stored in this browser only. Keep your admin link safe!',
+  'home.noParties': 'No parties yet.',
+  'home.openAdmin': 'Manage',
+
+  'admin.title': 'Party admin',
+  'admin.notFound': 'Party not found or wrong admin key.',
+  'admin.secretWarning': 'This page is your admin page. Bookmark it, never share this link.',
+  'admin.settings': 'Settings',
+  'admin.partyTitle': 'Title',
+  'admin.description': 'Welcome text for guests',
+  'admin.allowMultiple': 'Guests may answer multiple times',
+  'admin.allowMultipleHint': 'If off, each guest (browser) can submit only once.',
+  'admin.trinity': 'Holy-trinity vibe check',
+  'admin.trinityHint': 'Guests also find out whether they are atzig, fotzig or mausig.',
+  'admin.isOpen': 'Accepting answers',
+  'admin.save': 'Save',
+  'admin.saved': 'Saved',
+  'admin.share': 'Invite guests',
+  'admin.shareHint': 'Print or show this QR code. Guests scan it to answer.',
+  'admin.guestLink': 'Guest link',
+  'admin.dashboardLink': 'Public dashboard',
+  'admin.copy': 'Copy',
+  'admin.copied': 'Copied!',
+  'admin.downloadQr': 'Download QR code',
+  'admin.questions': 'Questions',
+  'admin.noQuestions': 'No questions yet — add your first hot take below.',
+  'admin.addQuestion': 'Add question',
+  'admin.editQuestion': 'Edit question',
+  'admin.type': 'Answer type',
+  'admin.type.slider': 'Slider',
+  'admin.type.radio': 'Single choice',
+  'admin.type.checkbox': 'Multiple choice',
+  'admin.type.text': 'Free text',
+  'admin.prompt': 'Question or hot take',
+  'admin.promptPlaceholder': 'Pineapple belongs on pizza.',
+  'admin.leftLabel': 'Left label',
+  'admin.midLabel': 'Middle label',
+  'admin.rightLabel': 'Right label',
+  'admin.leftDefault': 'Totally disagree',
+  'admin.midDefault': 'Meh',
+  'admin.rightDefault': 'Totally agree',
+  'admin.options': 'Options',
+  'admin.option': 'Option {n}',
+  'admin.addOption': 'Add option',
+  'admin.removeOption': 'Remove option',
+  'admin.placeholder': 'Placeholder text',
+  'admin.cancel': 'Cancel',
+  'admin.delete': 'Delete',
+  'admin.edit': 'Edit',
+  'admin.moveUp': 'Move up',
+  'admin.moveDown': 'Move down',
+  'admin.responses': 'Responses so far: {n}',
+  'admin.resetResponses': 'Delete all responses',
+  'admin.confirmReset': 'Really delete all responses? This cannot be undone.',
+  'admin.confirmDelete': 'Delete this question and its answers?',
+  'admin.minOptions': 'Add at least two options.',
+  'admin.promptRequired': 'Please enter a question.',
+
+  'guest.closed': 'This survey is closed. Check out the results instead!',
+  'guest.alreadyAnswered': 'You already answered this survey.',
+  'guest.seeMine': 'See my answers',
+  'guest.name': 'Your name (optional)',
+  'guest.namePlaceholder': 'Anonymous party animal',
+  'guest.submit': 'Send my takes',
+  'guest.submitting': 'Sending…',
+  'guest.vibeTitle': 'Bonus: the holy trinity',
+  'guest.vibeIntro': 'Are you atzig, fotzig or mausig? Find out.',
+  'guest.empty': 'The host has not added any questions yet.',
+  'guest.answerSomething': 'Answer at least one question.',
+  'guest.question': 'Question {n} of {total}',
+  'guest.optional': 'Skip whatever you like.',
+  'guest.sliderHint': 'Drag the slider to answer — untouched counts as skipped.',
+
+  'results.title': 'Live results',
+  'results.responses': 'Responses: {n}',
+  'results.answers': 'Answers: {n}',
+  'results.average': 'Average',
+  'results.noAnswers': 'No answers yet.',
+  'results.vibes': 'Vibe distribution',
+  'results.answerToo': 'Answer the survey',
+  'results.live': 'Updates live',
+
+  'mine.title': "{name}'s hot takes",
+  'mine.anonymous': 'Anonymous',
+  'mine.thanks': 'Thanks! Your answers are in.',
+  'mine.share': 'Share my results',
+  'mine.shareText': 'My hot takes at {party}',
+  'mine.you': 'You',
+  'mine.crowd': 'Crowd',
+  'mine.agree': '{pct}% picked the same',
+  'mine.skipped': 'Skipped',
+  'mine.yourVibe': 'Your vibe',
+  'mine.toDashboard': 'See everyone’s results',
+  'mine.again': 'Answer again',
+
+  'vibe.atzig': 'atzig',
+  'vibe.fotzig': 'fotzig',
+  'vibe.mausig': 'mausig',
+  'vibe.atzig.desc': 'Loud, honest, baggy. Rather embarrassing than boring.',
+  'vibe.fotzig.desc': 'Glitter, confidence, too much in the best way. Late but stunning.',
+  'vibe.mausig.desc': 'Soft, punctual, has snacks and plasters. Greets every dog.',
+
+  'error.generic': 'Something went wrong.',
+  'error.notFound': 'Nothing here.',
+}
+
+export type MessageKey = keyof typeof en
+
+const de: Record<MessageKey, string> = {
+  appName: 'Hot Takes',
+  tagline: 'Die Party-Umfrage für kontroverse Meinungen',
+  'nav.home': 'Start',
+  'pref.language': 'Sprache',
+  'pref.theme': 'Design',
+  'pref.theme.system': 'Auto',
+  'pref.theme.light': 'Hell',
+  'pref.theme.dark': 'Dunkel',
+
+  'home.intro':
+    'Schreib die Hot Takes und Fragen auf, die du schon immer mal öffentlich stellen wolltest. Teil den QR-Code auf deiner Party und sieh live zu, wie die Antworten reinkommen.',
+  'home.create': 'Party starten',
+  'home.title': 'Name der Party',
+  'home.titlePlaceholder': 'Julias 30.',
+  'home.createButton': 'Umfrage erstellen',
+  'home.myParties': 'Deine Partys',
+  'home.myPartiesHint': 'Nur in diesem Browser gespeichert. Pass gut auf deinen Admin-Link auf!',
+  'home.noParties': 'Noch keine Partys.',
+  'home.openAdmin': 'Verwalten',
+
+  'admin.title': 'Party-Admin',
+  'admin.notFound': 'Party nicht gefunden oder falscher Admin-Schlüssel.',
+  'admin.secretWarning': 'Das ist deine Admin-Seite. Setz ein Lesezeichen und teil diesen Link mit niemandem.',
+  'admin.settings': 'Einstellungen',
+  'admin.partyTitle': 'Titel',
+  'admin.description': 'Begrüßungstext für Gäste',
+  'admin.allowMultiple': 'Gäste dürfen mehrfach antworten',
+  'admin.allowMultipleHint': 'Wenn aus, kann jeder Gast (Browser) nur einmal abschicken.',
+  'admin.trinity': 'Holy-Trinity-Vibe-Check',
+  'admin.trinityHint': 'Gäste finden zusätzlich heraus, ob sie atzig, fotzig oder mausig sind.',
+  'admin.isOpen': 'Antworten erlaubt',
+  'admin.save': 'Speichern',
+  'admin.saved': 'Gespeichert',
+  'admin.share': 'Gäste einladen',
+  'admin.shareHint': 'Druck den QR-Code aus oder zeig ihn her. Gäste scannen ihn und antworten.',
+  'admin.guestLink': 'Gäste-Link',
+  'admin.dashboardLink': 'Öffentliches Dashboard',
+  'admin.copy': 'Kopieren',
+  'admin.copied': 'Kopiert!',
+  'admin.downloadQr': 'QR-Code herunterladen',
+  'admin.questions': 'Fragen',
+  'admin.noQuestions': 'Noch keine Fragen – füg unten deinen ersten Hot Take hinzu.',
+  'admin.addQuestion': 'Frage hinzufügen',
+  'admin.editQuestion': 'Frage bearbeiten',
+  'admin.type': 'Antworttyp',
+  'admin.type.slider': 'Schieberegler',
+  'admin.type.radio': 'Einfachauswahl',
+  'admin.type.checkbox': 'Mehrfachauswahl',
+  'admin.type.text': 'Freitext',
+  'admin.prompt': 'Frage oder Hot Take',
+  'admin.promptPlaceholder': 'Ananas gehört auf Pizza.',
+  'admin.leftLabel': 'Beschriftung links',
+  'admin.midLabel': 'Beschriftung Mitte',
+  'admin.rightLabel': 'Beschriftung rechts',
+  'admin.leftDefault': 'Stimme gar nicht zu',
+  'admin.midDefault': 'Egal',
+  'admin.rightDefault': 'Stimme voll zu',
+  'admin.options': 'Optionen',
+  'admin.option': 'Option {n}',
+  'admin.addOption': 'Option hinzufügen',
+  'admin.removeOption': 'Option entfernen',
+  'admin.placeholder': 'Platzhaltertext',
+  'admin.cancel': 'Abbrechen',
+  'admin.delete': 'Löschen',
+  'admin.edit': 'Bearbeiten',
+  'admin.moveUp': 'Nach oben',
+  'admin.moveDown': 'Nach unten',
+  'admin.responses': 'Bisherige Teilnahmen: {n}',
+  'admin.resetResponses': 'Alle Antworten löschen',
+  'admin.confirmReset': 'Wirklich alle Antworten löschen? Das kann nicht rückgängig gemacht werden.',
+  'admin.confirmDelete': 'Diese Frage samt Antworten löschen?',
+  'admin.minOptions': 'Füg mindestens zwei Optionen hinzu.',
+  'admin.promptRequired': 'Bitte gib eine Frage ein.',
+
+  'guest.closed': 'Diese Umfrage ist geschlossen. Schau dir stattdessen die Ergebnisse an!',
+  'guest.alreadyAnswered': 'Du hast diese Umfrage schon beantwortet.',
+  'guest.seeMine': 'Meine Antworten ansehen',
+  'guest.name': 'Dein Name (optional)',
+  'guest.namePlaceholder': 'Anonymes Partytier',
+  'guest.submit': 'Meine Takes abschicken',
+  'guest.submitting': 'Wird gesendet…',
+  'guest.vibeTitle': 'Bonus: die Holy Trinity',
+  'guest.vibeIntro': 'Bist du atzig, fotzig oder mausig? Finde es heraus.',
+  'guest.empty': 'Der Host hat noch keine Fragen hinzugefügt.',
+  'guest.answerSomething': 'Beantworte mindestens eine Frage.',
+  'guest.question': 'Frage {n} von {total}',
+  'guest.optional': 'Überspring, was du willst.',
+  'guest.sliderHint': 'Zieh den Regler, um zu antworten – unberührt zählt als übersprungen.',
+
+  'results.title': 'Live-Ergebnisse',
+  'results.responses': 'Teilnahmen: {n}',
+  'results.answers': 'Antworten: {n}',
+  'results.average': 'Durchschnitt',
+  'results.noAnswers': 'Noch keine Antworten.',
+  'results.vibes': 'Vibe-Verteilung',
+  'results.answerToo': 'Umfrage beantworten',
+  'results.live': 'Aktualisiert live',
+
+  'mine.title': 'Hot Takes von {name}',
+  'mine.anonymous': 'Anonym',
+  'mine.thanks': 'Danke! Deine Antworten sind angekommen.',
+  'mine.share': 'Meine Ergebnisse teilen',
+  'mine.shareText': 'Meine Hot Takes bei {party}',
+  'mine.you': 'Du',
+  'mine.crowd': 'Alle',
+  'mine.agree': '{pct}% haben dasselbe gewählt',
+  'mine.skipped': 'Übersprungen',
+  'mine.yourVibe': 'Dein Vibe',
+  'mine.toDashboard': 'Ergebnisse aller ansehen',
+  'mine.again': 'Nochmal antworten',
+
+  'vibe.atzig': 'atzig',
+  'vibe.fotzig': 'fotzig',
+  'vibe.mausig': 'mausig',
+  'vibe.atzig.desc': 'Laut, ehrlich, baggy. Lieber peinlich als langweilig.',
+  'vibe.fotzig.desc': 'Glitzer, Selbstbewusstsein, im besten Sinne zu viel. Spät, aber umwerfend.',
+  'vibe.mausig.desc': 'Weich, pünktlich, hat Snacks und Pflaster dabei. Begrüßt jeden Hund.',
+
+  'error.generic': 'Da ist etwas schiefgelaufen.',
+  'error.notFound': 'Hier ist nichts.',
+}
+
+const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, de }
+
+export type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string
+
+export function translator(lang: Lang): Translate {
+  const dict = dictionaries[lang]
+  return (key, vars) => {
+    let s = dict[key] ?? en[key] ?? key
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
+    return s
+  }
+}
+
+export function parseLang(v: string | undefined | null): Lang | null {
+  if (!v) return null
+  const short = v.toLowerCase().slice(0, 2)
+  return short === 'de' || short === 'en' ? short : null
+}
+
+/** Pick a language from an Accept-Language header. */
+export function langFromAcceptLanguage(header: string | undefined): Lang {
+  for (const part of (header ?? '').split(',')) {
+    const l = parseLang(part.trim())
+    if (l) return l
+  }
+  return 'en'
+}
+
+const I18nContext = createContext<{ lang: Lang; t: Translate }>({ lang: 'en', t: translator('en') })
+
+export function I18nProvider({ lang, children }: { lang: Lang; children: ReactNode }) {
+  return <I18nContext.Provider value={{ lang, t: translator(lang) }}>{children}</I18nContext.Provider>
+}
+
+export function useI18n() {
+  return useContext(I18nContext)
+}

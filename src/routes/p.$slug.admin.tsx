@@ -12,6 +12,7 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
+import { NumberInput } from '@astryxdesign/core/NumberInput'
 import {
   deleteQuestion,
   getAdminSurvey,
@@ -23,7 +24,19 @@ import {
 import { useI18n, type Translate } from '~/lib/i18n'
 import { rememberParty } from '~/lib/myParties'
 import { CopyLink, QrCode, useAbsoluteUrl } from '~/components/ShareTools'
-import type { AdminSurvey, ChoiceConfig, ChoiceOption, Question, QuestionType, SliderConfig, TextConfig } from '~/lib/types'
+import { VIBE_EMOJI, emptyScores, questionHasVibes, sanitizeWeights } from '~/lib/trinity'
+import {
+  VIBES,
+  VIBE_WEIGHT_MAX,
+  type AdminSurvey,
+  type ChoiceConfig,
+  type ChoiceOption,
+  type Question,
+  type QuestionType,
+  type SliderConfig,
+  type TextConfig,
+  type VibeScores,
+} from '~/lib/types'
 import { ErrorView } from './__root'
 
 export const Route = createFileRoute('/p/$slug/admin')({
@@ -151,11 +164,15 @@ function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: st
           {t('admin.questions')}
         </Heading>
         {survey.questions.length === 0 && <Text color="secondary">{t('admin.noQuestions')}</Text>}
+        {survey.trinityEnabled && survey.questions.length > 0 && !survey.questions.some(questionHasVibes) && (
+          <Banner status="warning" title={t('admin.vibeNoWeights')} />
+        )}
         {survey.questions.map((q, i) =>
           editingId === q.id ? (
             <QuestionEditor
               key={q.id}
               initial={q}
+              vibeEnabled={survey.trinityEnabled}
               onCancel={() => setEditingId(null)}
               onSave={async (draft) => {
                 await saveQuestion({ data: { ...base, question: { ...draft, id: q.id } } })
@@ -172,6 +189,9 @@ function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: st
                   </Text>
                   <HStack gap={1}>
                     <Badge variant="neutral" label={t(`admin.type.${q.type}`)} />
+                    {survey.trinityEnabled && questionHasVibes(q) && (
+                      <Badge variant="pink" label={`🚬😈🐭 ${t('admin.vibeCounts')}`} />
+                    )}
                   </HStack>
                 </VStack>
                 <HStack gap={1}>
@@ -217,6 +237,7 @@ function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: st
         )}
         {editingId === 'new' ? (
           <QuestionEditor
+            vibeEnabled={survey.trinityEnabled}
             onCancel={() => setEditingId(null)}
             onSave={async (draft) => {
               await saveQuestion({ data: { ...base, question: draft } })
@@ -261,10 +282,12 @@ function draftFrom(q: Question | undefined, t: Translate): Draft {
 
 function QuestionEditor({
   initial,
+  vibeEnabled,
   onSave,
   onCancel,
 }: {
   initial?: Question
+  vibeEnabled: boolean
   onSave: (q: { type: QuestionType; prompt: string; config: unknown }) => Promise<void>
   onCancel: () => void
 }) {
@@ -272,7 +295,8 @@ function QuestionEditor({
   const [d, setD] = useState(() => draftFrom(initial, t))
   const [error, setError] = useState<string>()
   const update = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }))
-  const setOption = (i: number, label: string) => update({ options: d.options.map((o, j) => (j === i ? { ...o, label } : o)) })
+  const setOption = (i: number, p: Partial<ChoiceOption>) =>
+    update({ options: d.options.map((o, j) => (j === i ? { ...o, ...p } : o)) })
 
   const save = async () => {
     if (!d.prompt.trim()) return setError(t('admin.promptRequired'))
@@ -327,17 +351,42 @@ function QuestionEditor({
           </HStack>
         )}
 
+        {d.type === 'slider' && vibeEnabled && (
+          <VStack gap={2}>
+            <Text weight="semibold">🚬😈🐭 {t('admin.vibePoints')}</Text>
+            <Text color="secondary" type="supporting">
+              {t('admin.vibeSliderHint')}
+            </Text>
+            <VibeWeights
+              label={t('admin.vibeLeftEnd', { label: d.slider.leftLabel || '←' })}
+              value={d.slider.vibesLeft}
+              onChange={(vibesLeft) => update({ slider: { ...d.slider, vibesLeft } })}
+            />
+            <VibeWeights
+              label={t('admin.vibeRightEnd', { label: d.slider.rightLabel || '→' })}
+              value={d.slider.vibesRight}
+              onChange={(vibesRight) => update({ slider: { ...d.slider, vibesRight } })}
+            />
+          </VStack>
+        )}
+
         {(d.type === 'radio' || d.type === 'checkbox') && (
           <VStack gap={2}>
             <Text weight="semibold">{t('admin.options')}</Text>
+            {vibeEnabled && (
+              <Text color="secondary" type="supporting">
+                🚬😈🐭 {t('admin.vibePointsHint')}
+              </Text>
+            )}
             {d.options.map((o, i) => (
-              <HStack key={o.id} gap={2} align="end">
+              <VStack key={o.id} gap={1}>
+              <HStack gap={2} align="end">
                 <TextInput
                   label={t('admin.option', { n: i + 1 })}
                   isLabelHidden
                   placeholder={t('admin.option', { n: i + 1 })}
                   value={o.label}
-                  onChange={(v) => setOption(i, v)}
+                  onChange={(v) => setOption(i, { label: v })}
                   onEnter={() => i === d.options.length - 1 && update({ options: [...d.options, tmpOption()] })}
                   width="100%"
                 />
@@ -350,6 +399,14 @@ function QuestionEditor({
                   onClick={() => update({ options: d.options.filter((_, j) => j !== i) })}
                 />
               </HStack>
+              {vibeEnabled && (
+                <VibeWeights
+                  label={`${t('admin.vibePoints')}: ${o.label || t('admin.option', { n: i + 1 })}`}
+                  value={o.vibes}
+                  onChange={(vibes) => setOption(i, { vibes })}
+                />
+              )}
+              </VStack>
             ))}
             <HStack>
               <Button
@@ -360,6 +417,12 @@ function QuestionEditor({
               />
             </HStack>
           </VStack>
+        )}
+
+        {d.type === 'text' && vibeEnabled && (
+          <Text color="secondary" type="supporting">
+            {t('admin.vibeTextHint')}
+          </Text>
         )}
 
         {d.type === 'text' && (
@@ -378,6 +441,42 @@ function QuestionEditor({
         </HStack>
       </VStack>
     </Card>
+  )
+}
+
+/** Three 0–5 point inputs, one per vibe. `undefined` means "no points". */
+function VibeWeights({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: VibeScores | undefined
+  onChange: (v: VibeScores | undefined) => void
+}) {
+  const { t } = useI18n()
+  const current = value ?? emptyScores()
+  return (
+    <div role="group" aria-label={label}>
+      <HStack gap={2} align="end" wrap="wrap">
+        <Text type="supporting" color="secondary">
+          {label}
+        </Text>
+        {VIBES.map((v) => (
+          <NumberInput
+            key={v}
+            label={`${VIBE_EMOJI[v]} ${t(`vibe.${v}`)}`}
+            size="sm"
+            width={96}
+            min={0}
+            max={VIBE_WEIGHT_MAX}
+            step={1}
+            value={current[v]}
+            onChange={(n: number) => onChange(sanitizeWeights({ ...current, [v]: n }))}
+          />
+        ))}
+      </HStack>
+    </div>
   )
 }
 

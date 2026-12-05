@@ -8,10 +8,9 @@ import { Card } from '@astryxdesign/core/Card'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
-import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { getGuestSurvey, submitResponse } from '~/lib/api'
 import { useI18n } from '~/lib/i18n'
-import { VIBE_QUESTIONS } from '~/lib/trinity'
+import { questionHasVibes } from '~/lib/trinity'
 import { QuestionField } from '~/components/QuestionField'
 import type { AnswerValue } from '~/lib/types'
 
@@ -22,25 +21,25 @@ export const Route = createFileRoute('/p/$slug/')({
 })
 
 function GuestPage() {
-  const { t, lang } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const { survey, myShareIds } = Route.useLoaderData()
   const [name, setName] = useState('')
   const [answers, setAnswers] = useState<Record<number, AnswerValue>>({})
-  const [vibeAnswers, setVibeAnswers] = useState<Record<string, string>>({})
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
   const blocked = !survey.allowMultiple && myShareIds.length > 0
   const total = survey.questions.length
+  const vibeCheck = survey.trinityEnabled && survey.questions.some(questionHasVibes)
 
   const submit = async () => {
-    const hasAnswer = Object.keys(answers).length > 0 || Object.keys(vibeAnswers).length > 0
+    const hasAnswer = Object.keys(answers).length > 0
     if (!hasAnswer) return setError(t('guest.answerSomething'))
     setBusy(true)
     setError(undefined)
     try {
-      const res = await submitResponse({ data: { slug: survey.slug, name, answers, vibeAnswers } })
+      const res = await submitResponse({ data: { slug: survey.slug, name, answers } })
       if (!res.ok) {
         setError(res.status === 409 ? t('guest.alreadyAnswered') : t('error.generic'))
         return
@@ -74,11 +73,12 @@ function GuestPage() {
             title={t('guest.alreadyAnswered')}
             endContent={<Button size="sm" variant="secondary" label={t('guest.seeMine')} href={`/r/${myShareIds[0]}`} />}
           />
-        ) : total === 0 && !survey.trinityEnabled ? (
+        ) : total === 0 ? (
           <Banner status="info" title={t('guest.empty')} />
         ) : (
           <>
             <Text color="secondary">{t('guest.optional')}</Text>
+            {vibeCheck && <Banner status="info" title={`🚬😈🐭 ${t('guest.vibeTitle')}`} description={t('guest.vibeIntro')} />}
             {survey.questions.map((q, i) => (
               <Card key={q.id} padding={4}>
                 <VStack gap={3}>
@@ -104,31 +104,6 @@ function GuestPage() {
                 </VStack>
               </Card>
             ))}
-
-            {survey.trinityEnabled && (
-              <Card padding={4} variant="pink">
-                <VStack gap={4}>
-                  <VStack gap={1}>
-                    <Heading level={2}>
-                      🚬😈🐭 {t('guest.vibeTitle')}
-                    </Heading>
-                    <Text>{t('guest.vibeIntro')}</Text>
-                  </VStack>
-                  {VIBE_QUESTIONS.map((vq) => (
-                    <RadioList
-                      key={vq.id}
-                      label={vq.prompt[lang]}
-                      value={vibeAnswers[vq.id] ?? ''}
-                      onChange={(v) => setVibeAnswers((cur) => ({ ...cur, [vq.id]: v }))}
-                    >
-                      {vq.options.map((o) => (
-                        <RadioListItem key={o.vibe} value={o.vibe} label={o.label[lang]} />
-                      ))}
-                    </RadioList>
-                  ))}
-                </VStack>
-              </Card>
-            )}
 
             <Card padding={4}>
               <VStack gap={3}>

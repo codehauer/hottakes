@@ -29,11 +29,14 @@ export function QuestionResultCard({
   index,
   mine,
   showMine = false,
+  contribution,
 }: {
   result: QuestionResult
   index: number
   mine?: AnswerValue
   showMine?: boolean
+  /** Vibe points the guest's answer earned (share page only). */
+  contribution?: VibeScores
 }) {
   const { t } = useI18n()
   const q = result.question
@@ -51,6 +54,16 @@ export function QuestionResultCard({
           <Text color="secondary">{t('results.noAnswers')}</Text>
         ) : (
           <ResultBody result={result} mine={mine} showMine={showMine} />
+        )}
+        {contribution && (
+          <HStack gap={1} wrap="wrap" align="center">
+            <Text color="secondary" type="supporting">
+              {t('mine.vibeFrom')}:
+            </Text>
+            {VIBES.filter((v) => contribution[v] > 0).map((v) => (
+              <Badge key={v} variant="pink" label={`+${contribution[v]} ${VIBE_EMOJI[v]} ${t(`vibe.${v}`)}`} />
+            ))}
+          </HStack>
         )}
       </VStack>
     </Card>

@@ -1,63 +1,24 @@
-import type { Vibe, VibeScores } from './types'
-import type { Lang } from './i18n'
+import {
+  SLIDER_MAX,
+  VIBES,
+  VIBE_WEIGHT_MAX,
+  type AnswerValue,
+  type ChoiceConfig,
+  type Question,
+  type SliderConfig,
+  type Vibe,
+  type VibeScores,
+} from './types'
 
 /**
- * The "holy trinity" vibe check (atzig / fotzig / mausig), inspired by
- * https://atzigfotzigmausig.de/. Questions are our own; every option maps to one vibe.
+ * The "holy trinity" (atzig / fotzig / mausig, see https://atzigfotzigmausig.de/).
+ *
+ * A guest's vibe is computed from their answers to the host's own questions. The host
+ * assigns vibe points (0–5 per vibe) to:
+ *  - every option of a single/multiple choice question (picked options add their points),
+ *  - both ends of a slider (the answer gets a linear blend of the two ends).
+ * Free-text answers can't be scored and never contribute.
  */
-export interface VibeQuestion {
-  id: string
-  prompt: Record<Lang, string>
-  options: { vibe: Vibe; label: Record<Lang, string> }[]
-}
-
-export const VIBE_QUESTIONS: VibeQuestion[] = [
-  {
-    id: 'outfit',
-    prompt: { de: 'Dein Party-Outfit heute?', en: 'Your party outfit tonight?' },
-    options: [
-      { vibe: 'atzig', label: { de: 'Baggy Jeans, Cap, ausgelatschte Sneaker', en: 'Baggy jeans, cap, beaten-up sneakers' } },
-      { vibe: 'fotzig', label: { de: 'Glitzer, eng, zu viel – genau richtig', en: 'Glitter, tight, too much – just right' } },
-      { vibe: 'mausig', label: { de: 'Strickpulli, Loafer, Schleifchen', en: 'Knit jumper, loafers, a little bow' } },
-    ],
-  },
-  {
-    id: 'arrival',
-    prompt: { de: 'Wann kommst du zur Party?', en: 'When do you arrive at a party?' },
-    options: [
-      { vibe: 'atzig', label: { de: 'Irgendwann, mit drei Leuten, die keiner kennt', en: 'Whenever, with three people nobody knows' } },
-      { vibe: 'fotzig', label: { de: 'Fashionably late. Auftritt ist alles.', en: 'Fashionably late. Entrance is everything.' } },
-      { vibe: 'mausig', label: { de: 'Pünktlich – mit selbstgebackenem Kuchen', en: 'On time – with a homemade cake' } },
-    ],
-  },
-  {
-    id: 'bag',
-    prompt: { de: 'Was ist in deiner Tasche?', en: "What's in your bag?" },
-    options: [
-      { vibe: 'atzig', label: { de: 'Feuerzeug, Kippen, ein Wegbier', en: 'Lighter, smokes, a roadie' } },
-      { vibe: 'fotzig', label: { de: 'Lipgloss, Ersatz-Wimpern, Taxi-Geld', en: 'Lip gloss, spare lashes, cab money' } },
-      { vibe: 'mausig', label: { de: 'Pflaster, Snacks, Taschentücher', en: 'Plasters, snacks, tissues' } },
-    ],
-  },
-  {
-    id: 'dancefloor',
-    prompt: { de: 'Auf der Tanzfläche bist du …', en: 'On the dance floor you are …' },
-    options: [
-      { vibe: 'atzig', label: { de: '… laut am Mitgrölen, lieber peinlich als langweilig', en: '… screaming along, rather cringe than boring' } },
-      { vibe: 'fotzig', label: { de: '… im Mittelpunkt. Natürlich.', en: '… the centre of attention. Obviously.' } },
-      { vibe: 'mausig', label: { de: '… am Rand, wippend, mit dem Hund des Gastgebers', en: "… at the edge, bopping, with the host's dog" } },
-    ],
-  },
-  {
-    id: 'afterparty',
-    prompt: { de: '4 Uhr morgens. Was jetzt?', en: '4 a.m. What now?' },
-    options: [
-      { vibe: 'atzig', label: { de: 'Döner und weiter zur nächsten WG', en: 'Kebab, then on to the next flat party' } },
-      { vibe: 'fotzig', label: { de: 'Afterhour. Schlaf ist was für andere.', en: 'Afterhours. Sleep is for other people.' } },
-      { vibe: 'mausig', label: { de: 'Seit zwei Stunden im Bett, mit Tee', en: 'In bed for two hours already, with tea' } },
-    ],
-  },
-]
 
 export const VIBE_EMOJI: Record<Vibe, string> = {
   atzig: '🚬',
@@ -69,19 +30,69 @@ export function emptyScores(): VibeScores {
   return { atzig: 0, fotzig: 0, mausig: 0 }
 }
 
-/** answers: vibe-question id -> chosen vibe */
-export function scoreVibes(answers: Record<string, string>): VibeScores {
-  const scores = emptyScores()
-  for (const q of VIBE_QUESTIONS) {
-    const v = answers[q.id]
-    if (v === 'atzig' || v === 'fotzig' || v === 'mausig') scores[v]++
+export function totalOf(s: VibeScores): number {
+  return s.atzig + s.fotzig + s.mausig
+}
+
+function add(into: VibeScores, w: VibeScores | undefined, factor = 1) {
+  if (!w) return
+  for (const v of VIBES) into[v] += (w[v] ?? 0) * factor
+}
+
+/** Clamp untrusted weights to integers 0..VIBE_WEIGHT_MAX; undefined if all zero. */
+export function sanitizeWeights(raw: unknown): VibeScores | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const out = emptyScores()
+  for (const v of VIBES) {
+    const n = Number((raw as Record<string, unknown>)[v])
+    out[v] = Number.isFinite(n) ? Math.round(Math.min(VIBE_WEIGHT_MAX, Math.max(0, n))) : 0
   }
-  return scores
+  return totalOf(out) > 0 ? out : undefined
+}
+
+/** Does this question contribute to the vibe at all? */
+export function questionHasVibes(q: Question): boolean {
+  if (q.type === 'slider') {
+    const c = q.config as SliderConfig
+    return !!(c.vibesLeft || c.vibesRight)
+  }
+  if (q.type === 'radio' || q.type === 'checkbox') return (q.config as ChoiceConfig).options.some((o) => o.vibes)
+  return false
+}
+
+/** Vibe points one answer contributes; null if it contributes nothing. */
+export function answerContribution(q: Question, value: AnswerValue | undefined): VibeScores | null {
+  if (value === undefined) return null
+  const out = emptyScores()
+  if (q.type === 'slider' && typeof value === 'number') {
+    const c = q.config as SliderConfig
+    const p = value / SLIDER_MAX
+    add(out, c.vibesLeft, 1 - p)
+    add(out, c.vibesRight, p)
+  } else if (q.type === 'radio' || q.type === 'checkbox') {
+    const picked = new Set(Array.isArray(value) ? value : [value])
+    for (const o of (q.config as ChoiceConfig).options) if (picked.has(o.id)) add(out, o.vibes)
+  }
+  for (const v of VIBES) out[v] = Math.round(out[v] * 10) / 10
+  return totalOf(out) > 0 ? out : null
+}
+
+export function scoreResponse(questions: Question[], answers: Record<number, AnswerValue>) {
+  const scores = emptyScores()
+  const contributions: Record<number, VibeScores> = {}
+  for (const q of questions) {
+    const c = answerContribution(q, answers[q.id])
+    if (c) {
+      contributions[q.id] = c
+      add(scores, c)
+    }
+  }
+  for (const v of VIBES) scores[v] = Math.round(scores[v] * 10) / 10
+  return { scores, contributions, vibe: dominantVibe(scores) }
 }
 
 /** Winning vibe; ties are broken in the fixed order atzig > fotzig > mausig. */
 export function dominantVibe(scores: VibeScores): Vibe | null {
-  const total = scores.atzig + scores.fotzig + scores.mausig
-  if (total === 0) return null
-  return (Object.keys(scores) as Vibe[]).reduce((best, v) => (scores[v] > scores[best] ? v : best), 'atzig')
+  if (totalOf(scores) <= 0) return null
+  return VIBES.reduce<Vibe>((best, v) => (scores[v] > scores[best] ? v : best), 'atzig')
 }

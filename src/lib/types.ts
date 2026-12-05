@@ -3,12 +3,17 @@ export type QuestionType = 'slider' | 'radio' | 'checkbox' | 'text'
 export interface ChoiceOption {
   id: string
   label: string
+  /** Points this option adds to each vibe when picked (0–5 each). */
+  vibes?: VibeScores
 }
 
 export interface SliderConfig {
   leftLabel: string
   midLabel: string
   rightLabel: string
+  /** Vibe points at the far left / far right end; positions in between are blended linearly. */
+  vibesLeft?: VibeScores
+  vibesRight?: VibeScores
 }
 
 export interface ChoiceConfig {
@@ -52,6 +57,7 @@ export interface AdminSurvey extends PublicSurvey {
 }
 
 export type Vibe = 'atzig' | 'fotzig' | 'mausig'
+export const VIBE_WEIGHT_MAX = 5
 export const VIBES: Vibe[] = ['atzig', 'fotzig', 'mausig']
 export type VibeScores = Record<Vibe, number>
 
@@ -81,6 +87,8 @@ export interface IndividualResult {
   vibe: Vibe | null
   vibeScores: VibeScores | null
   answers: Record<number, AnswerValue>
+  /** Vibe points each answered question contributed (only questions that contributed). */
+  contributions: Record<number, VibeScores>
   results: SurveyResults
 }
 

@@ -43,7 +43,10 @@ function IndividualPage() {
         {data.vibe && <VibeHero vibe={data.vibe} scores={data.vibeScores} />}
 
         {data.results.questions.map((r, i) => (
-          <QuestionResultCard key={r.question.id} result={r} index={i} mine={data.answers[r.question.id]} showMine />
+          <QuestionResultCard key={r.question.id} result={r} index={i} mine={data.answers[r.question.id]}
+            contribution={data.contributions[r.question.id]}
+            showMine
+          />
         ))}
 
         {fresh && survey.allowMultiple && survey.isOpen && (

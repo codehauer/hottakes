@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { and, asc, count, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { getDb, schema } from '~/db/index.server'
-import { dominantVibe, emptyScores, scoreVibes, VIBE_QUESTIONS } from './trinity'
+import { emptyScores, sanitizeWeights, scoreResponse } from './trinity'
 import {
   SLIDER_MAX,
   SLIDER_MIN,
@@ -19,8 +19,6 @@ import {
   type SliderConfig,
   type SurveyResults,
   type TextConfig,
-  type Vibe,
-  type VibeScores,
 } from './types'
 
 const { surveys, questions, responses, answers } = schema
@@ -186,6 +184,8 @@ function sanitizeConfig(type: QuestionType, raw: unknown): QuestionConfig {
         leftLabel: str(c.leftLabel ?? '', 60, 'leftLabel'),
         midLabel: str(c.midLabel ?? '', 60, 'midLabel'),
         rightLabel: str(c.rightLabel ?? '', 60, 'rightLabel'),
+        vibesLeft: sanitizeWeights(c.vibesLeft),
+        vibesRight: sanitizeWeights(c.vibesRight),
       } satisfies SliderConfig
     case 'radio':
     case 'checkbox': {
@@ -199,7 +199,7 @@ function sanitizeConfig(type: QuestionType, raw: unknown): QuestionConfig {
           let id = typeof opt.id === 'string' && /^[a-z0-9]{1,16}$/.test(opt.id) ? opt.id : randomId(6)
           while (seen.has(id)) id = randomId(6)
           seen.add(id)
-          return { id, label: str(opt.label ?? '', 200, 'option') }
+          return { id, label: str(opt.label ?? '', 200, 'option'), vibes: sanitizeWeights(opt.vibes) }
         })
         .filter((o) => o.label)
       if (options.length < 2) throw new HttpError(400, 'At least two options required')
@@ -315,20 +315,7 @@ export async function submitResponse(
     if (value !== null) valid.push({ questionId: q.id, value })
   }
 
-  let vibe: Vibe | null = null
-  let vibeScores: VibeScores | null = null
-  if (row.trinityEnabled && input.vibeAnswers && typeof input.vibeAnswers === 'object') {
-    const va: Record<string, string> = {}
-    for (const vq of VIBE_QUESTIONS) {
-      const v = (input.vibeAnswers as Record<string, unknown>)[vq.id]
-      if (typeof v === 'string') va[vq.id] = v
-    }
-    const scores = scoreVibes(va)
-    vibe = dominantVibe(scores)
-    if (vibe) vibeScores = scores
-  }
-
-  if (valid.length === 0 && !vibe) throw new HttpError(400, 'No answers given')
+  if (valid.length === 0) throw new HttpError(400, 'No answers given')
 
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 60) : ''
   const shareId = randomId(10)
@@ -345,7 +332,7 @@ export async function submitResponse(
     }
     const [res] = await tx
       .insert(responses)
-      .values({ surveyId: row.id, participantId, shareId, name, vibe, vibeScores })
+      .values({ surveyId: row.id, participantId, shareId, name })
       .returning({ id: responses.id })
     if (valid.length) await tx.insert(answers).values(valid.map((a) => ({ ...a, responseId: res.id })))
   })
@@ -362,17 +349,21 @@ export async function getResults(slug: string): Promise<SurveyResults> {
   const survey = await toPublic(row)
   const db = await getDb()
   const rows = await db
-    .select({ qid: answers.questionId, value: answers.value })
+    .select({ rid: answers.responseId, qid: answers.questionId, value: answers.value })
     .from(answers)
     .innerJoin(responses, eq(responses.id, answers.responseId))
     .where(eq(responses.surveyId, row.id))
     .orderBy(asc(responses.id))
 
   const byQuestion = new Map<number, AnswerValue[]>()
+  const byResponse = new Map<number, Record<number, AnswerValue>>()
   for (const r of rows) {
     const list = byQuestion.get(r.qid) ?? []
     list.push(r.value)
     byQuestion.set(r.qid, list)
+    const resp = byResponse.get(r.rid) ?? {}
+    resp[r.qid] = r.value
+    byResponse.set(r.rid, resp)
   }
 
   const results: QuestionResult[] = survey.questions.map((q) => {
@@ -394,13 +385,13 @@ export async function getResults(slug: string): Promise<SurveyResults> {
     return result
   })
 
+  // Vibes are computed live from the answers, so the host can re-tune weights at any time.
   const vibes = emptyScores()
-  const vibeRows = await db
-    .select({ vibe: responses.vibe, n: count() })
-    .from(responses)
-    .where(and(eq(responses.surveyId, row.id), isNotNull(responses.vibe)))
-    .groupBy(responses.vibe)
-  for (const v of vibeRows) if (v.vibe && VIBES.includes(v.vibe)) vibes[v.vibe] = v.n
+  if (survey.trinityEnabled)
+    for (const answersOfResponse of byResponse.values()) {
+      const { vibe } = scoreResponse(survey.questions, answersOfResponse)
+      if (vibe) vibes[vibe]++
+    }
 
   return { survey, responseCount: await countResponses(row.id), questions: results, vibes }
 }
@@ -408,7 +399,7 @@ export async function getResults(slug: string): Promise<SurveyResults> {
 export async function getIndividual(shareId: string): Promise<IndividualResult> {
   const db = await getDb()
   const [r] = await db
-    .select({ response: responses, slug: surveys.slug })
+    .select({ response: responses, slug: surveys.slug, trinityEnabled: surveys.trinityEnabled })
     .from(responses)
     .innerJoin(surveys, eq(surveys.id, responses.surveyId))
     .where(eq(responses.shareId, shareId))
@@ -416,13 +407,16 @@ export async function getIndividual(shareId: string): Promise<IndividualResult> 
   if (!r) throw new HttpError(404, 'Not found')
   const mine: Record<number, AnswerValue> = {}
   for (const a of await db.select().from(answers).where(eq(answers.responseId, r.response.id))) mine[a.questionId] = a.value
+  const results = await getResults(r.slug)
+  const scored = r.trinityEnabled ? scoreResponse(results.survey.questions, mine) : null
   return {
     shareId: r.response.shareId,
     name: r.response.name,
     createdAt: r.response.createdAt,
-    vibe: r.response.vibe,
-    vibeScores: r.response.vibeScores,
+    vibe: scored?.vibe ?? null,
+    vibeScores: scored?.vibe ? scored.scores : null,
     answers: mine,
-    results: await getResults(r.slug),
+    contributions: scored?.contributions ?? {},
+    results,
   }
 }

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import type { AnswerValue, QuestionConfig, QuestionType, Vibe, VibeScores } from '~/lib/types'
+import type { AnswerValue, QuestionConfig, QuestionType } from '~/lib/types'
 
 export const surveys = sqliteTable('surveys', {
   id: integer('id').primaryKey(),
@@ -39,8 +39,6 @@ export const responses = sqliteTable(
     participantId: text('participant_id').notNull(),
     shareId: text('share_id').notNull().unique(),
     name: text('name').notNull().default(''),
-    vibe: text('vibe', { enum: ['atzig', 'fotzig', 'mausig'] }).$type<Vibe>(),
-    vibeScores: text('vibe_scores', { mode: 'json' }).$type<VibeScores>(),
     createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
   },
   (t) => [index('responses_participant').on(t.surveyId, t.participantId)],

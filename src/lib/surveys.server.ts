@@ -42,7 +42,7 @@ export class HttpError extends Error {
 
 const MAX_TITLE = 120
 const MAX_TEXT = 1000
-const MAX_OPTIONS = 20
+const MAX_OPTIONS = 30
 
 function str(v: unknown, max: number, field: string): string {
   if (typeof v !== 'string') throw new HttpError(400, `${field} must be a string`)

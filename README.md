@@ -51,6 +51,38 @@ npm run build
 npm start          # serves dist/ via srvx, PORT defaults to 3000
 ```
 
+### Whiteboard import
+
+On the admin page, **📸 Import from whiteboard photo** lets you photograph a whiteboard with your questions.
+A vision model (Claude `claude-opus-5-5` by default, or a local model, see below) reads the questions and guesses their type (slider, single/multiple choice, free text);
+you review, edit or remove them before they are added. The photo is downscaled in the browser and is not stored.
+
+- `ANTHROPIC_API_KEY` – required on the server for the import with Claude (or sign in with `ant auth login` for local dev)
+- tip: write options as bullets under a question, and mark the type if you care (`Slider`, `MC`, `Freitext`)
+
+#### Using a local model instead of Claude
+
+No API key needed: the import also works with any local server that speaks the OpenAI-compatible
+chat completions API and runs a vision model, e.g. [Ollama](https://ollama.com), LM Studio, llama.cpp or vLLM.
+
+```bash
+# Ollama in Docker (CPU; add --gpus=all with an NVIDIA GPU), only reachable from this machine
+docker run -d --name ollama --restart unless-stopped -p 127.0.0.1:11434:11434 -v ollama:/root/.ollama ollama/ollama
+docker exec ollama ollama pull qwen3-vl:4b-instruct   # ~3.3 GB vision model
+
+LOCAL_AI_URL=http://localhost:11434/v1 npm run dev
+```
+
+On a CPU-only laptop one photo takes about 1–2 minutes; with a GPU it is a few seconds.
+
+- `WHITEBOARD_PROVIDER` – `anthropic` or `local`; without it, `local` is used when `LOCAL_AI_URL` is set, else `anthropic`
+- `LOCAL_AI_URL` – base URL of the OpenAI-compatible API (default `http://localhost:11434/v1`, Ollama)
+- `LOCAL_AI_MODEL` – model name (default `qwen3-vl:4b-instruct`); it must accept images. With more RAM or a GPU, `qwen3-vl:8b-instruct` reads handwriting better
+- `LOCAL_AI_API_KEY` – optional, sent as a bearer token
+- `LOCAL_AI_TIMEOUT_MS` – how long to wait for an answer (default `300000`, local models can be slow)
+
+Small local models read handwriting less reliably than Claude, so review the drafts carefully.
+
 ### Database
 
 SQLite via Drizzle (`@libsql/client` driver, no native build step). The schema lives in `src/db/schema.ts`;

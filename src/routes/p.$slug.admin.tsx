@@ -13,15 +13,18 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
+import { Spinner } from '@astryxdesign/core/Spinner'
 import {
   deleteQuestion,
   getAdminSurvey,
+  importWhiteboard,
   moveQuestion,
   resetResponses,
   saveQuestion,
   updateSurvey,
 } from '~/lib/api'
-import { useI18n, type Translate } from '~/lib/i18n'
+import { useI18n, type MessageKey, type Translate } from '~/lib/i18n'
+import type { WhiteboardDraft } from '~/lib/whiteboard.server'
 import { rememberParty } from '~/lib/myParties'
 import { CopyLink, QrCode, useAbsoluteUrl } from '~/components/ShareTools'
 import { VIBE_EMOJI, emptyScores, questionHasVibes, sanitizeWeights } from '~/lib/trinity'
@@ -155,6 +158,7 @@ function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: st
   const { t } = useI18n()
   const router = useRouter()
   const [editingId, setEditingId] = useState<number | 'new' | null>(null)
+  const [importing, setImporting] = useState(false)
   const base = { slug: survey.slug, key: adminKey }
 
   return (
@@ -245,9 +249,12 @@ function QuestionsCard({ survey, adminKey }: { survey: AdminSurvey; adminKey: st
               await router.invalidate()
             }}
           />
+        ) : importing ? (
+          <WhiteboardImport survey={survey} adminKey={adminKey} onClose={() => setImporting(false)} />
         ) : (
-          <HStack>
+          <HStack gap={2} wrap="wrap">
             <Button variant="primary" label={`+ ${t('admin.addQuestion')}`} onClick={() => setEditingId('new')} />
+            <Button variant="secondary" label={`📸 ${t('whiteboard.open')}`} onClick={() => setImporting(true)} />
           </HStack>
         )}
       </VStack>
@@ -438,6 +445,187 @@ function QuestionEditor({
         <HStack gap={2}>
           <Button variant="primary" label={t('admin.save')} clickAction={save} />
           <Button variant="ghost" label={t('admin.cancel')} onClick={onCancel} />
+        </HStack>
+      </VStack>
+    </Card>
+  )
+}
+
+/** Downscale a photo so it stays well under the API's 5 MB image limit and uploads fast. */
+async function photoToDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.85)
+}
+
+function draftSummary(d: WhiteboardDraft): string {
+  if (d.type === 'slider') {
+    const c = d.config as SliderConfig
+    return [c.leftLabel, c.midLabel, c.rightLabel].filter(Boolean).join(' · ')
+  }
+  if (d.type === 'radio' || d.type === 'checkbox') return (d.config as ChoiceConfig).options.map((o) => o.label).join(' · ')
+  return (d.config as TextConfig).placeholder
+}
+
+/** Strip the temporary option ids so the server assigns real ones. */
+function withoutTmpIds(d: WhiteboardDraft): WhiteboardDraft {
+  if (d.type !== 'radio' && d.type !== 'checkbox') return d
+  const options = (d.config as ChoiceConfig).options.map((o) => ({ ...o, id: o.id.startsWith('new') ? undefined : o.id }))
+  return { ...d, config: { options } as unknown as ChoiceConfig }
+}
+
+function WhiteboardImport({
+  survey,
+  adminKey,
+  onClose,
+}: {
+  survey: AdminSurvey
+  adminKey: string
+  onClose: () => void
+}) {
+  const { t, lang } = useI18n()
+  const router = useRouter()
+  const [preview, setPreview] = useState<string>()
+  const [drafts, setDrafts] = useState<WhiteboardDraft[]>()
+  const [editing, setEditing] = useState<number | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const errorText = (msg: string) => (msg.startsWith('whiteboard.') ? t(msg as MessageKey) : t('whiteboard.failed'))
+
+  const read = async (file: File | undefined) => {
+    if (!file) return
+    setError(undefined)
+    setDrafts(undefined)
+    setEditing(null)
+    let image: string
+    try {
+      image = await photoToDataUrl(file)
+    } catch {
+      return setError(t('whiteboard.badImage'))
+    }
+    setPreview(image)
+    setBusy(true)
+    try {
+      const res = await importWhiteboard({ data: { slug: survey.slug, key: adminKey, image, lang } })
+      if (res.ok) setDrafts(res.drafts)
+      else setError(errorText(res.error))
+    } catch {
+      setError(t('whiteboard.failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const addAll = async () => {
+    if (!drafts) return
+    for (const d of drafts) {
+      await saveQuestion({ data: { slug: survey.slug, key: adminKey, question: withoutTmpIds(d) } })
+    }
+    await router.invalidate()
+    onClose()
+  }
+
+  return (
+    <Card padding={4} variant="muted">
+      <VStack gap={4}>
+        <Heading level={3}>📸 {t('whiteboard.title')}</Heading>
+        <Text color="secondary">{t('whiteboard.hint')}</Text>
+
+        {!busy && (
+          <label className="ht-file-pick">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                void read(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <span>{preview ? t('whiteboard.another') : t('whiteboard.pick')}</span>
+          </label>
+        )}
+
+        {preview && <img src={preview} alt="" className="ht-whiteboard-preview" />}
+
+        {busy && (
+          <HStack gap={2} align="center">
+            <Spinner size="lg" />
+            <Text color="secondary">{t('whiteboard.reading')}</Text>
+          </HStack>
+        )}
+
+        {error && <Banner status="error" title={error} />}
+
+        {drafts && drafts.length === 0 && <Banner status="warning" title={t('whiteboard.none')} />}
+
+        {drafts && drafts.length > 0 && (
+          <VStack gap={2}>
+            <Text>{t('whiteboard.found', { n: drafts.length })}</Text>
+            {drafts.map((d, i) =>
+              editing === i ? (
+                <QuestionEditor
+                  key={i}
+                  initial={{ id: -1, position: i, ...d }}
+                  vibeEnabled={survey.trinityEnabled}
+                  onCancel={() => setEditing(null)}
+                  onSave={async (q) => {
+                    const config =
+                      q.type === 'radio' || q.type === 'checkbox'
+                        ? {
+                            options: (q.config as ChoiceConfig).options.map((o, j) => ({ ...o, id: o.id ?? `newwb${j}` })),
+                          }
+                        : q.config
+                    setDrafts(drafts.map((x, j) => (j === i ? ({ ...q, config } as WhiteboardDraft) : x)))
+                    setEditing(null)
+                  }}
+                />
+              ) : (
+                <Card key={i} padding={3}>
+                  <HStack gap={2} justify="between" align="center" wrap="wrap">
+                    <VStack gap={1}>
+                      <Text weight="semibold">{d.prompt}</Text>
+                      <HStack gap={2} align="center" wrap="wrap">
+                        <Badge variant="neutral" label={t(`admin.type.${d.type}`)} />
+                        <Text type="supporting" color="secondary">
+                          {draftSummary(d)}
+                        </Text>
+                      </HStack>
+                    </VStack>
+                    <HStack gap={1}>
+                      <Button size="sm" variant="secondary" label={t('admin.edit')} onClick={() => setEditing(i)} />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        label={t('admin.delete')}
+                        isIconOnly
+                        icon="✕"
+                        onClick={() => setDrafts(drafts.filter((_, j) => j !== i))}
+                      />
+                    </HStack>
+                  </HStack>
+                </Card>
+              ),
+            )}
+          </VStack>
+        )}
+
+        <HStack gap={2}>
+          {drafts && drafts.length > 0 && (
+            <Button
+              variant="primary"
+              label={t('whiteboard.addAll', { n: drafts.length })}
+              isDisabled={editing !== null}
+              clickAction={addAll}
+            />
+          )}
+          <Button variant="ghost" label={t('admin.cancel')} onClick={onClose} isDisabled={busy} />
         </HStack>
       </VStack>
     </Card>

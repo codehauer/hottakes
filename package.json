@@ -11,6 +11,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@astryxdesign/core": "^0.7.19",
     "@astryxdesign/theme-neutral": "^0.7.19",
     "@libsql/client": "^0.18.0",

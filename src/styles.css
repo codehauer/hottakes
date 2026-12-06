@@ -184,3 +184,31 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Whiteboard import */
+.ht-file-pick {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 8px 16px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ht-file-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.ht-file-pick:focus-within {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+.ht-whiteboard-preview {
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 8px;
+  align-self: flex-start;
+}

@@ -71,6 +71,11 @@ async function loadAdminRow(slug: string, key: string): Promise<SurveyRow> {
   return row
 }
 
+/** Throws 403/404 unless slug + admin key match. */
+export async function assertAdmin(slug: string, key: string): Promise<void> {
+  await loadAdminRow(slug, key)
+}
+
 async function loadQuestions(surveyId: number): Promise<Question[]> {
   const db = await getDb()
   return db

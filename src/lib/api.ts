@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { getCookie, getRequestHeader, setCookie } from '@tanstack/react-start/server'
 import { notFound } from '@tanstack/react-router'
 import * as S from './surveys.server'
+import { extractWhiteboardQuestions } from './whiteboard.server'
 import { langFromAcceptLanguage, parseLang, type Lang } from './i18n'
 
 export type ThemePref = 'system' | 'light' | 'dark'
@@ -135,3 +136,19 @@ export const getResults = createServerFn({ method: 'GET' })
 export const getIndividual = createServerFn({ method: 'GET' })
   .validator((d: unknown) => s(d))
   .handler(async ({ data }) => run(() => S.getIndividual(data)))
+
+// --- Whiteboard import -------------------------------------------------------
+
+/** Reads questions off a whiteboard photo. Returns drafts only; the admin reviews them before saving. */
+export const importWhiteboard = createServerFn({ method: 'POST' })
+  .validator(adminInput)
+  .handler(async ({ data }) => {
+    try {
+      await S.assertAdmin(data.slug, data.key)
+      const lang = parseLang(typeof data.lang === 'string' ? data.lang : undefined) ?? 'en'
+      return { ok: true as const, drafts: await extractWhiteboardQuestions(s(data.image), lang) }
+    } catch (e) {
+      if (e instanceof S.HttpError) return { ok: false as const, status: e.status, error: e.message }
+      throw e
+    }
+  })

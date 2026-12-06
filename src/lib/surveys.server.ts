@@ -236,11 +236,10 @@ export async function saveQuestion(
       where: and(eq(questions.id, id), eq(questions.surveyId, row.id)),
     })
     if (!existing) throw new HttpError(404, 'Question not found')
-    await db.transaction(async (tx) => {
-      // Changing the answer type makes existing answers meaningless.
-      if (existing.type !== type) await tx.delete(answers).where(eq(answers.questionId, id))
-      await tx.update(questions).set({ type, prompt, config }).where(eq(questions.id, id))
-    })
+    const update = db.update(questions).set({ type, prompt, config }).where(eq(questions.id, id))
+    // Changing the answer type makes existing answers meaningless. D1 batches run atomically.
+    if (existing.type !== type) await db.batch([db.delete(answers).where(eq(answers.questionId, id)), update])
+    else await update
     return (await loadQuestions(row.id)).find((x) => x.id === id)!
   }
 
@@ -271,9 +270,8 @@ export async function moveQuestion(slug: string, key: string, id: number, direct
   if (i < 0 || j < 0 || j >= qs.length) return
   ;[qs[i], qs[j]] = [qs[j], qs[i]]
   const db = await getDb()
-  await db.transaction(async (tx) => {
-    for (const [idx, q] of qs.entries()) await tx.update(questions).set({ position: idx }).where(eq(questions.id, q.id))
-  })
+  const [first, ...rest] = qs.map((q, idx) => db.update(questions).set({ position: idx }).where(eq(questions.id, q.id)))
+  await db.batch([first, ...rest])
 }
 
 // ---------------------------------------------------------------------------
@@ -325,22 +323,44 @@ export async function submitResponse(
   const name = typeof input.name === 'string' ? input.name.trim().slice(0, 60) : ''
   const shareId = randomId(10)
   const db = await getDb()
-  await db.transaction(async (tx) => {
-    // Checked inside the write transaction so two quick double-submits can't both slip through.
+  // D1 has no interactive transactions, so this runs as one atomic batch. With "reply only once"
+  // the response row is only inserted if this participant has none yet; the answers then reference
+  // it by shareId, so if it was skipped their response_id is NULL, the NOT NULL constraint fails and
+  // the whole batch rolls back. Two quick double-submits can't both slip through.
+  const insertResponse = row.allowMultiple
+    ? db.insert(responses).values({ surveyId: row.id, participantId, shareId, name })
+    : db.insert(responses).select(
+        db
+          .select({
+            id: sql<number>`NULL`.as('id'),
+            surveyId: surveys.id,
+            participantId: sql<string>`${participantId}`.as('participant_id'),
+            shareId: sql<string>`${shareId}`.as('share_id'),
+            name: sql<string>`${name}`.as('name'),
+            createdAt: sql<string>`datetime('now')`.as('created_at'),
+          })
+          .from(surveys)
+          .where(
+            and(
+              eq(surveys.id, row.id),
+              sql`NOT EXISTS (SELECT 1 FROM ${responses} WHERE ${responses.surveyId} = ${row.id} AND ${responses.participantId} = ${participantId})`,
+            ),
+          ),
+      )
+  const responseId = sql`(SELECT ${responses.id} FROM ${responses} WHERE ${responses.shareId} = ${shareId})`
+  try {
+    await db.batch([insertResponse, db.insert(answers).values(valid.map((a) => ({ ...a, responseId })))])
+  } catch (e) {
     if (!row.allowMultiple) {
-      const prior = await tx
+      const prior = await db
         .select({ id: responses.id })
         .from(responses)
         .where(and(eq(responses.surveyId, row.id), eq(responses.participantId, participantId)))
         .limit(1)
       if (prior.length) throw new HttpError(409, 'Already answered')
     }
-    const [res] = await tx
-      .insert(responses)
-      .values({ surveyId: row.id, participantId, shareId, name })
-      .returning({ id: responses.id })
-    if (valid.length) await tx.insert(answers).values(valid.map((a) => ({ ...a, responseId: res.id })))
-  })
+    throw e
+  }
   return { shareId }
 }
 

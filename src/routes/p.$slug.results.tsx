@@ -10,7 +10,7 @@ import { getResults } from '~/lib/api'
 import { useI18n } from '~/lib/i18n'
 import { QuestionResultCard, VibeDistribution } from '~/components/Results'
 
-const REFRESH_MS = 5000
+const REFRESH_MS = 15000
 
 export const Route = createFileRoute('/p/$slug/results')({
   loader: ({ params }) => getResults({ data: params.slug }),

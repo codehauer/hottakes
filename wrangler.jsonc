@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hottakes",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hottakes",
+      "database_id": "47f104ab-1cc2-46fb-a2ea-dcb8e4d8fd29",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

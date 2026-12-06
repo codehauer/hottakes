@@ -5,3 +5,5 @@ node_modules
 dist
 data/*.db*
 *.local
+.wrangler
+.dev.vars*

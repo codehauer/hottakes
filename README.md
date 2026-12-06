@@ -31,6 +31,7 @@ Requires Node.js 22+.
 
 ```bash
 npm install
+npm run db:migrate # create the local D1 database (once, and after new migrations)
 npm run dev        # http://localhost:3000
 ```
 
@@ -44,12 +45,19 @@ From there you add questions, toggle the settings and print the QR code for your
 | Live dashboard    | `/p/<slug>/results`         | everyone               |
 | Individual result | `/r/<shareId>`              | shared by a guest      |
 
-### Production
+### Production (Cloudflare Workers + D1)
+
+The app runs on Cloudflare Workers; the database is a Cloudflare D1 database bound as `DB` (see `wrangler.jsonc`).
 
 ```bash
-npm run build
-npm start          # serves dist/ via srvx, PORT defaults to 3000
+npx wrangler login
+npx wrangler d1 create hottakes        # once; put the database_id into wrangler.jsonc
+npm run db:migrate:remote              # apply drizzle/ migrations to the remote D1
+npm run deploy                         # build + wrangler deploy
+npx wrangler secret put ANTHROPIC_API_KEY
 ```
+
+`npm run preview` builds and runs the production bundle locally in workerd.
 
 ### Whiteboard import
 
@@ -57,7 +65,7 @@ On the admin page, **📸 Import from whiteboard photo** lets you photograph a w
 A vision model (Claude `claude-opus-5-5` by default, or a local model, see below) reads the questions and guesses their type (slider, single/multiple choice, free text);
 you review, edit or remove them before they are added. The photo is downscaled in the browser and is not stored.
 
-- `ANTHROPIC_API_KEY` – required on the server for the import with Claude (or sign in with `ant auth login` for local dev)
+- `ANTHROPIC_API_KEY` – required on the server for the import with Claude (`wrangler secret put` in production, `.dev.vars` locally)
 - tip: write options as bullets under a question, and mark the type if you care (`Slider`, `MC`, `Freitext`)
 
 #### Using a local model instead of Claude
@@ -85,11 +93,10 @@ Small local models read handwriting less reliably than Claude, so review the dra
 
 ### Database
 
-SQLite via Drizzle (`@libsql/client` driver, no native build step). The schema lives in `src/db/schema.ts`;
-migrations in `drizzle/` are applied automatically on startup.
+SQLite on Cloudflare D1 via Drizzle (`drizzle-orm/d1`). The schema lives in `src/db/schema.ts`;
+migrations in `drizzle/` are applied by wrangler, not on startup. In dev the D1 database lives in `.wrangler/`.
 
-- `DATABASE_PATH` – SQLite file (default `data/hottakes.db`)
-- `MIGRATIONS_PATH` – migrations folder (default `drizzle`)
-- after changing the schema: `npm run db:generate`; inspect data with `npm run db:studio`
+- after changing the schema: `npm run db:generate`, then `npm run db:migrate` (local) and `npm run db:migrate:remote`
+- D1 has no interactive transactions: use `db.batch([...])` for atomic writes
 
 "Reply only once" is enforced per browser through an http-only cookie: good enough for a party, not a security boundary.

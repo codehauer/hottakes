@@ -20,7 +20,7 @@ import { useAbsoluteUrl } from '~/components/ShareTools'
  * question, the vibe distribution and a "scan to join" slide, with live updates.
  */
 
-const REFRESH_MS = 15000
+const REFRESH_MS = 60000
 const MAX_OPTIONS_ON_TV = 8
 const MAX_QUOTES_ON_TV = 12
 const EXIT_MS = 800

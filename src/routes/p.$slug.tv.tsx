@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import QRCode from 'qrcode'
 import { getResults } from '~/lib/api'
@@ -193,6 +193,32 @@ function useQrDataUrl(url: string) {
   return dataUrl
 }
 
+const THEME_KEY = 'hottakes.tv.theme'
+
+/** Christmas mode, remembered per browser so the TV comes back the same after a reload. */
+function useXmasMode() {
+  const [xmas, setXmas] = useState(false)
+  useEffect(() => {
+    try {
+      setXmas(localStorage.getItem(THEME_KEY) === 'xmas')
+    } catch {
+      // Storage blocked: the mode just isn't remembered.
+    }
+  }, [])
+  const toggle = () =>
+    setXmas((on) => {
+      try {
+        localStorage.setItem(THEME_KEY, on ? 'default' : 'xmas')
+      } catch {
+        // see above
+      }
+      return !on
+    })
+  return { xmas, toggle }
+}
+
+const XmasContext = createContext(false)
+
 // ---------------------------------------------------------------------------
 // Page
 
@@ -201,6 +227,16 @@ function TvDashboard() {
   const { slug } = Route.useParams()
   const { data, online } = useLiveResults(slug, Route.useLoaderData())
   const { idle } = useTvScreen()
+  const { xmas, toggle: toggleXmas } = useXmasMode()
+  const toggleXmasRef = useRef(toggleXmas)
+  toggleXmasRef.current = toggleXmas
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'x' || e.key === 'X') toggleXmasRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const joinUrl = useAbsoluteUrl(`/p/${slug}`)
   const qr = useQrDataUrl(joinUrl)
 
@@ -247,12 +283,16 @@ function TvDashboard() {
   const activeIndex = slides.indexOf(slide)
 
   return (
-    <div className={'tv' + (idle ? ' tv--idle' : '')} onClick={toggleFullscreen}>
-      <Background />
+    <XmasContext.Provider value={xmas}>
+    <div className={'tv' + (idle ? ' tv--idle' : '') + (xmas ? ' tv--xmas' : '')} onClick={toggleFullscreen}>
+      <Background xmas={xmas} />
+      {xmas && <Lights />}
 
       <header className="tv-top">
         <div className="tv-brand">
-          <span className="tv-flame">🔥</span>
+          <span key={xmas ? 'tree' : 'fire'} className="tv-flame">
+            {xmas ? '🎄' : '🔥'}
+          </span>
           <span>{data.survey.title}</span>
         </div>
         <div className="tv-stats">
@@ -284,18 +324,45 @@ function TvDashboard() {
         <div className="tv-progress" aria-hidden>
           <span key={`${slide.key}-${cur.n}`} style={{ animationDuration: `${slide.ms}ms` }} />
         </div>
+        <button
+          type="button"
+          className="tv-theme-toggle"
+          aria-pressed={xmas}
+          title={`${t('tv.xmasToggle')} (X)`}
+          onClick={(e) => {
+            // The whole stage toggles fullscreen on click; this button must not.
+            e.stopPropagation()
+            toggleXmas()
+          }}
+        >
+          <span aria-hidden>{xmas ? '🔥' : '🎄'}</span>
+          <span>{xmas ? t('tv.xmasOff') : t('tv.xmasOn')}</span>
+        </button>
       </footer>
 
       {bursts.map((b) => (
-        <Celebration key={b.id} text={b.n === 1 ? t('tv.newResponse') : t('tv.newResponses', { n: b.n })} />
+        <Celebration
+          key={b.id}
+          colors={xmas ? XMAS_CONFETTI_COLORS : CONFETTI_COLORS}
+          text={
+            xmas
+              ? b.n === 1
+                ? t('tv.newResponseXmas')
+                : t('tv.newResponsesXmas', { n: b.n })
+              : b.n === 1
+                ? t('tv.newResponse')
+                : t('tv.newResponses', { n: b.n })
+          }
+        />
       ))}
 
       <div className="tv-hint">{t('tv.fullscreenHint')}</div>
     </div>
+    </XmasContext.Provider>
   )
 }
 
-function Background() {
+function Background({ xmas }: { xmas: boolean }) {
   // Deterministic values so server and client render the same markup.
   const embers = Array.from({ length: 18 }, (_, i) => ({
     '--x': `${(i * 53 + 7) % 100}vw`,
@@ -308,22 +375,76 @@ function Background() {
       <i />
       <i />
       <i />
-      {embers.map((e, i) => (
-        <b key={i} className="tv-ember" style={vars(e)} />
+      {xmas ? (
+        <Snow />
+      ) : (
+        embers.map((e, i) => <b key={i} className="tv-ember" style={vars(e)} />)
+      )}
+    </div>
+  )
+}
+
+function Snow() {
+  const flakes = Array.from({ length: 60 }, (_, i) => ({
+    glyph: i % 6 === 0,
+    style: vars({
+      '--x': `${(i * 37 + 11) % 100}vw`,
+      '--d': `${10 + ((i * 13) % 12)}s`,
+      '--delay': `${-((i * 2.3) % 22)}s`,
+      '--sway': `${((i * 17) % 12) - 6}vw`,
+      '--size': `${0.25 + ((i * 7) % 6) * 0.12}em`,
+      '--o': 0.45 + ((i * 11) % 5) * 0.11,
+    }),
+  }))
+  return (
+    <>
+      {flakes.map((f, i) =>
+        f.glyph ? (
+          <b key={i} className="tv-flake tv-flake--glyph" style={f.style}>
+            ❄
+          </b>
+        ) : (
+          <b key={i} className="tv-flake" style={f.style} />
+        ),
+      )}
+    </>
+  )
+}
+
+const LIGHT_COLORS = ['#ff4d4d', '#ffd166', '#3ddc84', '#5ab0ff', '#ff8fd8']
+
+/** A garland of twinkling bulbs hanging in waves across the top edge. */
+function Lights() {
+  const n = 28
+  const bulbs = Array.from({ length: n }, (_, i) => {
+    const x = ((i + 0.5) / n) * 100
+    const y = 0.5 + Math.abs(Math.sin((i / n) * Math.PI * 4)) * 0.9
+    return { x, y, c: LIGHT_COLORS[i % LIGHT_COLORS.length] }
+  })
+  // The wire follows the bulbs; y is in em, the SVG maps 1em to 10 units.
+  const points = bulbs.map((b) => `${b.x},${b.y * 10 - 2}`).join(' ')
+  return (
+    <div className="tv-lights" aria-hidden>
+      <svg viewBox="0 0 100 30" preserveAspectRatio="none">
+        <polyline points={`0,3 ${points} 100,3`} />
+      </svg>
+      {bulbs.map((b, i) => (
+        <i key={i} style={vars({ left: `${b.x}%`, top: `${b.y}em`, '--c': b.c, '--i': i })} />
       ))}
     </div>
   )
 }
 
 const CONFETTI_COLORS = ['#ffb347', '#ff5e62', '#ff2d95', '#8ec5ff', '#ffe066', '#b388ff']
+const XMAS_CONFETTI_COLORS = ['#e63946', '#ffffff', '#2a9d5c', '#ffd166', '#c1121f', '#a8e6cf']
 
-function Celebration({ text }: { text: string }) {
+function Celebration({ text, colors }: { text: string; colors: string[] }) {
   // Only ever rendered on the client (after a live update), so randomness is fine here.
   const pieces = useMemo(
     () =>
       Array.from({ length: 70 }, (_, i) => ({
         '--x': `${Math.random() * 100}vw`,
-        '--c': CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        '--c': colors[i % colors.length],
         '--d': `${2.2 + Math.random() * 1.6}s`,
         '--delay': `${Math.random() * 0.5}s`,
         '--drift': `${(Math.random() - 0.5) * 30}vw`,
@@ -427,6 +548,7 @@ function CountUp({ value, run }: { value: number; run: boolean }) {
 
 function ChoiceSlide({ result }: { result: QuestionResult }) {
   const { t } = useI18n()
+  const xmas = useContext(XmasContext)
   const entered = useEntered(400)
   const counts = result.counts ?? {}
   const options = [...(result.question.config as ChoiceConfig).options].sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0))
@@ -442,7 +564,7 @@ function ChoiceSlide({ result }: { result: QuestionResult }) {
           <div key={o.id} className={'tv-option tv-rise' + (lead ? ' tv-option--lead' : '')} style={vars({ '--i': i + 2 })}>
             <div className="tv-option-head">
               <span className="tv-option-label">
-                {lead && <span className="tv-crown">👑</span>}
+                {lead && <span className="tv-crown">{xmas ? '⭐' : '👑'}</span>}
                 {o.label}
               </span>
               <span className="tv-option-num">

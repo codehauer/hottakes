@@ -1179,3 +1179,215 @@
     }
   }
 }
+
+/* TV dashboard: Christmas mode ---------------------------------------------- */
+@layer app {
+  .tv {
+    transition: background-color 1.2s ease;
+  }
+
+  .tv-bg > i {
+    transition: opacity 1.2s ease;
+  }
+
+  .tv--xmas {
+    --tv-bg: #06170f;
+    --tv-fg: #fffaf0;
+    --tv-dim: rgb(255 250 240 / 0.66);
+    --tv-hot: linear-gradient(90deg, #ffd166, #f4a259 35%, #e63946 70%, #c1121f);
+    padding-top: calc(3vmin + 1.8em);
+  }
+
+  .tv--xmas .tv-bg > i:nth-child(1) {
+    background: radial-gradient(circle, #c1121f 0%, transparent 62%);
+  }
+
+  .tv--xmas .tv-bg > i:nth-child(2) {
+    background: radial-gradient(circle, #1f8a50 0%, transparent 62%);
+    opacity: 0.45;
+  }
+
+  .tv--xmas .tv-bg > i:nth-child(3) {
+    background: radial-gradient(circle, #d4a017 0%, transparent 62%);
+    opacity: 0.22;
+  }
+
+  .tv--xmas .tv-prompt {
+    background-image: linear-gradient(90deg, #fff, #ffe8b0);
+  }
+
+  .tv--xmas .tv-bar > span {
+    background: linear-gradient(90deg, rgb(42 157 92 / 0.75), rgb(168 230 207 / 0.55));
+  }
+
+  .tv--xmas .tv-option--lead .tv-bar > span {
+    background: var(--tv-hot);
+    box-shadow: 0 0 1.2em rgb(230 57 70 / 0.6);
+  }
+
+  .tv--xmas .tv-hist > div {
+    background: linear-gradient(180deg, #ffd166, #e63946 55%, #1f8a50);
+    box-shadow: 0 0 2em rgb(230 57 70 / 0.25);
+  }
+
+  .tv--xmas .tv-dots > i.is-active {
+    background: #e63946;
+  }
+
+  .tv--xmas .tv-quote::before {
+    color: #e63946;
+  }
+
+  .tv--xmas .tv-quote--top {
+    border-color: #ffd166;
+    box-shadow: 0 0 2em rgb(255 209 102 / 0.35);
+  }
+
+  .tv--xmas .tv-join-qr::before,
+  .tv--xmas .tv-join-qr::after {
+    border-color: #2a9d5c;
+  }
+
+  .tv--xmas .tv-join-qr {
+    box-shadow:
+      0 0 0 0.4em rgb(255 255 255 / 0.08),
+      0 2em 6em rgb(230 57 70 / 0.35);
+  }
+
+  /* Snow */
+  .tv-flake {
+    position: absolute;
+    top: -4vh;
+    left: var(--x);
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0.4em rgb(255 255 255 / 0.8);
+    opacity: var(--o);
+    animation: tv-snow var(--d) linear var(--delay) infinite;
+  }
+
+  .tv-flake--glyph {
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: #fff;
+    font-size: calc(var(--size) * 3.2);
+    line-height: 1;
+    text-shadow: 0 0 0.4em rgb(255 255 255 / 0.7);
+  }
+
+  @keyframes tv-snow {
+    from {
+      transform: translate(0, 0) rotate(0deg);
+    }
+    to {
+      transform: translate(var(--sway), 112vh) rotate(360deg);
+    }
+  }
+
+  /* Garland of lights */
+  .tv-lights {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3em;
+    pointer-events: none;
+    animation: tv-rise 0.8s var(--tv-ease) both;
+  }
+
+  .tv-lights svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .tv-lights polyline {
+    fill: none;
+    stroke: #1d3b2a;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .tv-lights > i {
+    position: absolute;
+    width: 0.55em;
+    height: 0.85em;
+    translate: -50% -0.2em;
+    border-radius: 50% 50% 45% 45% / 40% 40% 60% 60%;
+    background: var(--c);
+    box-shadow: 0 0 0.9em 0.25em var(--c);
+    animation: tv-twinkle 1.8s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -0.37s);
+  }
+
+  .tv-lights > i::before {
+    content: '';
+    position: absolute;
+    top: -0.2em;
+    left: 50%;
+    width: 0.32em;
+    height: 0.25em;
+    translate: -50% 0;
+    border-radius: 0.06em;
+    background: #2b2b2b;
+  }
+
+  @keyframes tv-twinkle {
+    0%,
+    40% {
+      opacity: 1;
+      filter: brightness(1.15);
+    }
+    100% {
+      opacity: 0.35;
+      filter: brightness(0.7);
+      box-shadow: 0 0 0.3em 0 var(--c);
+    }
+  }
+
+  /* Theme toggle (bottom-right corner) */
+  .tv-theme-toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.45em;
+    padding: 0.4em 0.9em;
+    border: 1px solid var(--tv-line);
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.35);
+    color: var(--tv-fg);
+    font: inherit;
+    font-size: 0.85em;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      opacity 0.5s ease,
+      background 0.3s ease,
+      transform 0.2s ease;
+  }
+
+  .tv-theme-toggle:hover {
+    background: rgb(255 255 255 / 0.12);
+    transform: scale(1.05);
+  }
+
+  .tv-theme-toggle:focus-visible {
+    outline: 2px solid #ffd166;
+    outline-offset: 2px;
+  }
+
+  .tv--idle .tv-theme-toggle {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tv-flake {
+      display: none;
+    }
+  }
+}

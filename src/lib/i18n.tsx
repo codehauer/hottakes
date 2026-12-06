@@ -136,6 +136,11 @@ const en = {
   'tv.newResponse': '🔥 New hot take!',
   'tv.newResponses': '🔥 {n} new hot takes!',
   'tv.fullscreenHint': 'Click or press F for fullscreen',
+  'tv.xmasToggle': 'Switch Christmas mode',
+  'tv.xmasOn': 'Christmas',
+  'tv.xmasOff': 'Normal',
+  'tv.newResponseXmas': '🎅 Ho ho ho! New hot take!',
+  'tv.newResponsesXmas': '🎁 {n} new hot takes!',
 
   'mine.title': "{name}'s hot takes",
   'mine.anonymous': 'Anonymous',
@@ -297,6 +302,11 @@ const de: Record<MessageKey, string> = {
   'tv.newResponse': '🔥 Neuer Hot Take!',
   'tv.newResponses': '🔥 {n} neue Hot Takes!',
   'tv.fullscreenHint': 'Klicken oder F drücken für Vollbild',
+  'tv.xmasToggle': 'Weihnachtsmodus umschalten',
+  'tv.xmasOn': 'Weihnachten',
+  'tv.xmasOff': 'Normal',
+  'tv.newResponseXmas': '🎅 Ho ho ho! Neuer Hot Take!',
+  'tv.newResponsesXmas': '🎁 {n} neue Hot Takes!',
 
   'mine.title': 'Hot Takes von {name}',
   'mine.anonymous': 'Anonym',

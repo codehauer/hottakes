@@ -49,6 +49,9 @@ function Dashboard() {
                 {t('results.live')}
               </Text>
             </HStack>
+            <Link to="/p/$slug/tv" params={{ slug: survey.slug }}>
+              📺 {t('results.tvMode')}
+            </Link>
             {survey.isOpen && (
               <Link to="/p/$slug" params={{ slug: survey.slug }}>
                 ✍️ {t('results.answerToo')}

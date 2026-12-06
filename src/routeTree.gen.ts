@@ -14,6 +14,7 @@ import { Route as RShareIdRouteImport } from './routes/r.$shareId'
 import { Route as PSlugIndexRouteImport } from './routes/p.$slug.index'
 import { Route as PSlugAdminRouteImport } from './routes/p.$slug.admin'
 import { Route as PSlugResultsRouteImport } from './routes/p.$slug.results'
+import { Route as PSlugTvRouteImport } from './routes/p.$slug.tv'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,12 +41,18 @@ const PSlugResultsRoute = PSlugResultsRouteImport.update({
   path: '/p/$slug/results',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PSlugTvRoute = PSlugTvRouteImport.update({
+  id: '/p/$slug/tv',
+  path: '/p/$slug/tv',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
+  '/p/$slug/tv': typeof PSlugTvRoute
   '/p/$slug/': typeof PSlugIndexRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
+  '/p/$slug/tv': typeof PSlugTvRoute
   '/p/$slug': typeof PSlugIndexRoute
 }
 export interface FileRoutesById {
@@ -61,20 +69,33 @@ export interface FileRoutesById {
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
+  '/p/$slug/tv': typeof PSlugTvRoute
   '/p/$slug/': typeof PSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/r/$shareId' | '/p/$slug/admin' | '/p/$slug/results' | '/p/$slug/'
+    | '/'
+    | '/r/$shareId'
+    | '/p/$slug/admin'
+    | '/p/$slug/results'
+    | '/p/$slug/tv'
+    | '/p/$slug/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/r/$shareId' | '/p/$slug/admin' | '/p/$slug/results' | '/p/$slug'
+  to:
+    | '/'
+    | '/r/$shareId'
+    | '/p/$slug/admin'
+    | '/p/$slug/results'
+    | '/p/$slug/tv'
+    | '/p/$slug'
   id:
     | '__root__'
     | '/'
     | '/r/$shareId'
     | '/p/$slug/admin'
     | '/p/$slug/results'
+    | '/p/$slug/tv'
     | '/p/$slug/'
   fileRoutesById: FileRoutesById
 }
@@ -83,6 +104,7 @@ export interface RootRouteChildren {
   RShareIdRoute: typeof RShareIdRoute
   PSlugAdminRoute: typeof PSlugAdminRoute
   PSlugResultsRoute: typeof PSlugResultsRoute
+  PSlugTvRoute: typeof PSlugTvRoute
   PSlugIndexRoute: typeof PSlugIndexRoute
 }
 
@@ -123,6 +145,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugResultsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$slug/tv': {
+      id: '/p/$slug/tv'
+      path: '/p/$slug/tv'
+      fullPath: '/p/$slug/tv'
+      preLoaderRoute: typeof PSlugTvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -131,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   RShareIdRoute: RShareIdRoute,
   PSlugAdminRoute: PSlugAdminRoute,
   PSlugResultsRoute: PSlugResultsRoute,
+  PSlugTvRoute: PSlugTvRoute,
   PSlugIndexRoute: PSlugIndexRoute,
 }
 export const routeTree = rootRouteImport

@@ -85,6 +85,7 @@ function ShareCard({ survey }: { survey: AdminSurvey }) {
   const { t } = useI18n()
   const guestUrl = useAbsoluteUrl(`/p/${survey.slug}`)
   const dashboardUrl = useAbsoluteUrl(`/p/${survey.slug}/results`)
+  const tvUrl = useAbsoluteUrl(`/p/${survey.slug}/tv`)
   return (
     <Card padding={5}>
       <VStack gap={3}>
@@ -97,6 +98,7 @@ function ShareCard({ survey }: { survey: AdminSurvey }) {
           <VStack gap={3}>
             <CopyLink label={t('admin.guestLink')} url={guestUrl} />
             <CopyLink label={t('admin.dashboardLink')} url={dashboardUrl} />
+            <CopyLink label={t('admin.tvLink')} url={tvUrl} />
           </VStack>
         </HStack>
       </VStack>

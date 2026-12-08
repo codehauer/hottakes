@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GdprRouteImport } from './routes/gdpr'
 import { Route as RShareIdRouteImport } from './routes/r.$shareId'
 import { Route as PSlugIndexRouteImport } from './routes/p.$slug.index'
 import { Route as PSlugAdminRouteImport } from './routes/p.$slug.admin'
@@ -19,6 +20,11 @@ import { Route as PSlugTvRouteImport } from './routes/p.$slug.tv'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GdprRoute = GdprRouteImport.update({
+  id: '/gdpr',
+  path: '/gdpr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RShareIdRoute = RShareIdRouteImport.update({
@@ -49,6 +55,7 @@ const PSlugTvRoute = PSlugTvRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/gdpr': typeof GdprRoute
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/gdpr': typeof GdprRoute
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/gdpr': typeof GdprRoute
   '/r/$shareId': typeof RShareIdRoute
   '/p/$slug/admin': typeof PSlugAdminRoute
   '/p/$slug/results': typeof PSlugResultsRoute
@@ -76,6 +85,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/gdpr'
     | '/r/$shareId'
     | '/p/$slug/admin'
     | '/p/$slug/results'
@@ -84,6 +94,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/gdpr'
     | '/r/$shareId'
     | '/p/$slug/admin'
     | '/p/$slug/results'
@@ -92,6 +103,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/gdpr'
     | '/r/$shareId'
     | '/p/$slug/admin'
     | '/p/$slug/results'
@@ -101,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GdprRoute: typeof GdprRoute
   RShareIdRoute: typeof RShareIdRoute
   PSlugAdminRoute: typeof PSlugAdminRoute
   PSlugResultsRoute: typeof PSlugResultsRoute
@@ -115,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gdpr': {
+      id: '/gdpr'
+      path: '/gdpr'
+      fullPath: '/gdpr'
+      preLoaderRoute: typeof GdprRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$shareId': {
@@ -157,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GdprRoute: GdprRoute,
   RShareIdRoute: RShareIdRoute,
   PSlugAdminRoute: PSlugAdminRoute,
   PSlugResultsRoute: PSlugResultsRoute,

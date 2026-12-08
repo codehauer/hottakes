@@ -23,7 +23,8 @@
     "drizzle-orm": "^0.45.4",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.1",

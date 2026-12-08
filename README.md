@@ -25,6 +25,7 @@ In my experience that's one of the best ways to get in contact with your party g
 - Frontend + Backend: React + Tanstack Start
 - Database: SQLite
 - ORM: Drizzle
+
 ## Getting Started
 
 Requires Node.js 22+.
@@ -38,12 +39,12 @@ npm run dev        # http://localhost:3000
 Open the start page, create a party and you land on its **admin page** (the URL contains a secret key — bookmark it).
 From there you add questions, toggle the settings and print the QR code for your guests.
 
-| Page              | URL                         | Who                    |
-| ----------------- | --------------------------- | ---------------------- |
-| Admin             | `/p/<slug>/admin?key=<key>` | host only              |
-| Answer the survey | `/p/<slug>`                 | guests (QR code)       |
-| Live dashboard    | `/p/<slug>/results`         | everyone               |
-| Individual result | `/r/<shareId>`              | shared by a guest      |
+| Page              | URL                         | Who               |
+| ----------------- | --------------------------- | ----------------- |
+| Admin             | `/p/<slug>/admin?key=<key>` | host only         |
+| Answer the survey | `/p/<slug>`                 | guests (QR code)  |
+| Live dashboard    | `/p/<slug>/results`         | everyone          |
+| Individual result | `/r/<shareId>`              | shared by a guest |
 
 ### Production (Cloudflare Workers + D1)
 

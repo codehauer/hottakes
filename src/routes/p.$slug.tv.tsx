@@ -14,6 +14,7 @@ import {
   type SurveyResults,
 } from '~/lib/types'
 import { useAbsoluteUrl } from '~/components/ShareTools'
+import { GitHubLink } from '~/components/GitHubLink'
 
 /**
  * Fullscreen, hands-off dashboard for a TV: rotates through one slide per answered
@@ -324,6 +325,7 @@ function TvDashboard() {
         <div className="tv-progress" aria-hidden>
           <span key={`${slide.key}-${cur.n}`} style={{ animationDuration: `${slide.ms}ms` }} />
         </div>
+        <GitHubLink className="tv-theme-toggle tv-github" />
         <button
           type="button"
           className="tv-theme-toggle"

@@ -12,5 +12,16 @@
       "database_id": "47f104ab-1cc2-46fb-a2ea-dcb8e4d8fd29",
       "migrations_dir": "drizzle"
     }
-  ]
+  ],
+  // Used by `wrangler preview` for pull-request previews; keeps preview guests out of production data.
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "hottakes-preview",
+        "database_id": "4b9b5a37-6636-492c-9cd6-3d506c2e0ba2",
+        "migrations_dir": "drizzle"
+      }
+    ]
+  }
 }

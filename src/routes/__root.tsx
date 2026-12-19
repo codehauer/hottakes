@@ -23,6 +23,7 @@ import appCss from "~/styles.css?url";
 import { getPrefs, type ThemePref } from "~/lib/api";
 import { I18nProvider, useI18n, type Lang } from "~/lib/i18n";
 import { PrefsProvider, usePrefs } from "~/lib/prefs";
+import { GitHubLink } from "~/components/GitHubLink";
 
 export const Route = createRootRoute({
   loader: () => getPrefs(),
@@ -119,6 +120,7 @@ function AppHeader() {
         <Link to="/gdpr" title="DSGVO" style={{ alignContent: "center" }}>
           {t("nav.gdpr")}
         </Link>
+        <GitHubLink className="ht-github" />
         <SegmentedControl
           label={t("pref.language")}
           size="sm"

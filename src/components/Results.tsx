@@ -9,14 +9,17 @@ import { VIBE_EMOJI } from '~/lib/trinity'
 import {
   SLIDER_MAX,
   VIBES,
+  isGridPoint,
   type AnswerValue,
   type ChoiceConfig,
+  type GridConfig,
   type QuestionResult,
   type SliderConfig,
   type Vibe,
   type VibeScores,
 } from '~/lib/types'
 import { ScaleLabels } from './QuestionField'
+import { GridPlane, gridPos } from './GridPad'
 
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0)
 
@@ -101,6 +104,32 @@ function ResultBody({ result, mine, showMine }: { result: QuestionResult; mine?:
         <HStack gap={2} wrap="wrap">
           {result.average !== undefined && <Badge variant="info" label={`● ${showMine ? t('mine.crowd') : t('results.average')}`} />}
           {showMine && typeof mine === 'number' && <Badge variant="orange" label={`● ${t('mine.you')}`} />}
+        </HStack>
+      </VStack>
+    )
+  }
+
+  if (q.type === 'grid') {
+    const avg = result.averagePoint
+    const me = showMine && isGridPoint(mine) ? mine : undefined
+    return (
+      <VStack gap={2}>
+        <GridPlane config={q.config as GridConfig} className="ht-grid--result" role="img" aria-label={q.prompt}>
+          {(result.points ?? []).map((p, i) => (
+            <span key={i} className="ht-grid-dot" style={gridPos(p)} />
+          ))}
+          {avg && (
+            <span
+              className="ht-marker"
+              style={gridPos(avg)}
+              title={`${t('results.average')}: ${Math.round(avg.x)} / ${Math.round(avg.y)}`}
+            />
+          )}
+          {me && <span className="ht-marker ht-marker--mine" style={gridPos(me)} title={t('mine.you')} />}
+        </GridPlane>
+        <HStack gap={2} wrap="wrap">
+          {avg && <Badge variant="info" label={`● ${showMine ? t('mine.crowd') : t('results.average')}`} />}
+          {me && <Badge variant="orange" label={`● ${t('mine.you')}`} />}
         </HStack>
       </VStack>
     )

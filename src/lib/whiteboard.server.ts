@@ -1,13 +1,13 @@
 import Anthropic, { CredentialsError } from '@anthropic-ai/sdk'
 import { HttpError } from './surveys.server'
-import type { ChoiceConfig, QuestionType, SliderConfig, TextConfig } from './types'
+import type { QuestionConfig, QuestionType } from './types'
 import type { Lang } from './i18n'
 
 /** A question the AI read off the whiteboard photo; not saved yet. */
 export interface WhiteboardDraft {
   type: QuestionType
   prompt: string
-  config: SliderConfig | ChoiceConfig | TextConfig
+  config: QuestionConfig
 }
 
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const

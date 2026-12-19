@@ -3,13 +3,17 @@ import { and, asc, count, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import { getDb, schema } from '~/db/index.server'
 import { emptyScores, sanitizeWeights, scoreResponse } from './trinity'
 import {
+  QUESTION_TYPES,
   SLIDER_MAX,
   SLIDER_MIN,
   VIBES,
   isChoiceConfig,
+  isGridPoint,
   type AdminSurvey,
   type AnswerValue,
   type ChoiceConfig,
+  type GridConfig,
+  type GridPoint,
   type IndividualResult,
   type PublicSurvey,
   type Question,
@@ -192,6 +196,17 @@ function sanitizeConfig(type: QuestionType, raw: unknown): QuestionConfig {
         vibesLeft: sanitizeWeights(c.vibesLeft),
         vibesRight: sanitizeWeights(c.vibesRight),
       } satisfies SliderConfig
+    case 'grid':
+      return {
+        xLeftLabel: str(c.xLeftLabel ?? '', 60, 'xLeftLabel'),
+        xRightLabel: str(c.xRightLabel ?? '', 60, 'xRightLabel'),
+        yBottomLabel: str(c.yBottomLabel ?? '', 60, 'yBottomLabel'),
+        yTopLabel: str(c.yTopLabel ?? '', 60, 'yTopLabel'),
+        vibesLeft: sanitizeWeights(c.vibesLeft),
+        vibesRight: sanitizeWeights(c.vibesRight),
+        vibesBottom: sanitizeWeights(c.vibesBottom),
+        vibesTop: sanitizeWeights(c.vibesTop),
+      } satisfies GridConfig
     case 'radio':
     case 'checkbox': {
       if (!Array.isArray(c.options)) throw new HttpError(400, 'options required')
@@ -214,8 +229,6 @@ function sanitizeConfig(type: QuestionType, raw: unknown): QuestionConfig {
       return { placeholder: str(c.placeholder ?? '', 120, 'placeholder') } satisfies TextConfig
   }
 }
-
-const QUESTION_TYPES: QuestionType[] = ['slider', 'radio', 'checkbox', 'text']
 
 export async function saveQuestion(
   slug: string,
@@ -277,12 +290,18 @@ export async function moveQuestion(slug: string, key: string, id: number, direct
 // ---------------------------------------------------------------------------
 // Responses
 
+const clampScale = (n: number) => Math.round(Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, n)))
+
 function validateAnswer(q: Question, v: unknown): AnswerValue | null {
   if (v === null || v === undefined) return null
   switch (q.type) {
     case 'slider': {
       if (typeof v !== 'number' || !Number.isFinite(v)) return null
-      return Math.round(Math.min(SLIDER_MAX, Math.max(SLIDER_MIN, v)))
+      return clampScale(v)
+    }
+    case 'grid': {
+      if (!isGridPoint(v)) return null
+      return { x: clampScale(v.x), y: clampScale(v.y) }
     }
     case 'radio': {
       const ids = new Set((q.config as ChoiceConfig).options.map((o) => o.id))
@@ -368,6 +387,8 @@ export async function submitResponse(
 // Results
 
 const HISTOGRAM_BUCKETS = 5
+/** Cap on dots sent per grid question, so a huge party doesn't bloat every poll. */
+const MAX_GRID_POINTS = 500
 
 export async function getResults(slug: string): Promise<SurveyResults> {
   const row = await loadSurveyRow(slug)
@@ -400,6 +421,13 @@ export async function getResults(slug: string): Promise<SurveyResults> {
       result.histogram = Array(HISTOGRAM_BUCKETS).fill(0)
       for (const n of nums)
         result.histogram[Math.min(HISTOGRAM_BUCKETS - 1, Math.floor(n / (SLIDER_MAX / HISTOGRAM_BUCKETS)))]++
+    } else if (q.type === 'grid') {
+      const pts = values.filter(isGridPoint)
+      if (pts.length) {
+        const mean = (k: keyof GridPoint) => pts.reduce((a, p) => a + p[k], 0) / pts.length
+        result.averagePoint = { x: mean('x'), y: mean('y') }
+      }
+      result.points = pts.slice(-MAX_GRID_POINTS)
     } else if (isChoiceConfig(q.config)) {
       const counts: Record<string, number> = Object.fromEntries(q.config.options.map((o) => [o.id, 0]))
       for (const v of values) for (const id of Array.isArray(v) ? v : [v as string]) if (id in counts) counts[id]++

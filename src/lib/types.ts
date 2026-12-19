@@ -1,4 +1,6 @@
-export type QuestionType = 'slider' | 'radio' | 'checkbox' | 'text'
+export type QuestionType = 'slider' | 'grid' | 'radio' | 'checkbox' | 'text'
+
+export const QUESTION_TYPES: QuestionType[] = ['slider', 'grid', 'radio', 'checkbox', 'text']
 
 export interface ChoiceOption {
   id: string
@@ -16,6 +18,19 @@ export interface SliderConfig {
   vibesRight?: VibeScores
 }
 
+/** Two-dimensional scale: guests drag a point on an x/y plane. */
+export interface GridConfig {
+  xLeftLabel: string
+  xRightLabel: string
+  yBottomLabel: string
+  yTopLabel: string
+  /** Vibe points at each end of both axes; each axis blends its two ends linearly. */
+  vibesLeft?: VibeScores
+  vibesRight?: VibeScores
+  vibesBottom?: VibeScores
+  vibesTop?: VibeScores
+}
+
 export interface ChoiceConfig {
   options: ChoiceOption[]
 }
@@ -24,7 +39,7 @@ export interface TextConfig {
   placeholder: string
 }
 
-export type QuestionConfig = SliderConfig | ChoiceConfig | TextConfig
+export type QuestionConfig = SliderConfig | GridConfig | ChoiceConfig | TextConfig
 
 export interface Question {
   id: number
@@ -39,7 +54,23 @@ export const SLIDER_MIN = 0
 export const SLIDER_MAX = 100
 export const SLIDER_MID = 50
 
-export type AnswerValue = number | string | string[]
+/** A grid answer; both axes use the slider's 0–100 scale, y = 100 is the top. */
+export interface GridPoint {
+  x: number
+  y: number
+}
+
+export type AnswerValue = number | string | string[] | GridPoint
+
+export function isGridPoint(v: unknown): v is GridPoint {
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    !Array.isArray(v) &&
+    Number.isFinite((v as GridPoint).x) &&
+    Number.isFinite((v as GridPoint).y)
+  )
+}
 
 export interface PublicSurvey {
   slug: string
@@ -67,6 +98,9 @@ export interface QuestionResult {
   /** slider */
   average?: number
   histogram?: number[]
+  /** grid: mean position and the individual answers (most recent last) */
+  averagePoint?: GridPoint
+  points?: GridPoint[]
   /** radio / checkbox: option id -> count */
   counts?: Record<string, number>
   /** text */

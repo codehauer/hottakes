@@ -2,8 +2,10 @@ import {
   SLIDER_MAX,
   VIBES,
   VIBE_WEIGHT_MAX,
+  isGridPoint,
   type AnswerValue,
   type ChoiceConfig,
+  type GridConfig,
   type Question,
   type SliderConfig,
   type Vibe,
@@ -16,7 +18,8 @@ import {
  * A guest's vibe is computed from their answers to the host's own questions. The host
  * assigns vibe points (0–5 per vibe) to:
  *  - every option of a single/multiple choice question (picked options add their points),
- *  - both ends of a slider (the answer gets a linear blend of the two ends).
+ *  - both ends of a slider (the answer gets a linear blend of the two ends),
+ *  - both ends of each axis of a 2D grid (each axis is blended like a slider; the two add up).
  * Free-text answers can't be scored and never contribute.
  */
 
@@ -56,6 +59,10 @@ export function questionHasVibes(q: Question): boolean {
     const c = q.config as SliderConfig
     return !!(c.vibesLeft || c.vibesRight)
   }
+  if (q.type === 'grid') {
+    const c = q.config as GridConfig
+    return !!(c.vibesLeft || c.vibesRight || c.vibesBottom || c.vibesTop)
+  }
   if (q.type === 'radio' || q.type === 'checkbox') return (q.config as ChoiceConfig).options.some((o) => o.vibes)
   return false
 }
@@ -69,6 +76,14 @@ export function answerContribution(q: Question, value: AnswerValue | undefined):
     const p = value / SLIDER_MAX
     add(out, c.vibesLeft, 1 - p)
     add(out, c.vibesRight, p)
+  } else if (q.type === 'grid' && isGridPoint(value)) {
+    const c = q.config as GridConfig
+    const px = value.x / SLIDER_MAX
+    const py = value.y / SLIDER_MAX
+    add(out, c.vibesLeft, 1 - px)
+    add(out, c.vibesRight, px)
+    add(out, c.vibesBottom, 1 - py)
+    add(out, c.vibesTop, py)
   } else if (q.type === 'radio' || q.type === 'checkbox') {
     const picked = new Set(Array.isArray(value) ? value : [value])
     for (const o of (q.config as ChoiceConfig).options) if (picked.has(o.id)) add(out, o.vibes)

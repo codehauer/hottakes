@@ -29,11 +29,13 @@ import { rememberParty } from '~/lib/myParties'
 import { CopyLink, QrCode, useAbsoluteUrl } from '~/components/ShareTools'
 import { VIBE_EMOJI, emptyScores, questionHasVibes, sanitizeWeights } from '~/lib/trinity'
 import {
+  QUESTION_TYPES,
   VIBES,
   VIBE_WEIGHT_MAX,
   type AdminSurvey,
   type ChoiceConfig,
   type ChoiceOption,
+  type GridConfig,
   type Question,
   type QuestionType,
   type SliderConfig,
@@ -268,6 +270,7 @@ interface Draft {
   type: QuestionType
   prompt: string
   slider: SliderConfig
+  grid: GridConfig
   options: ChoiceOption[]
   placeholder: string
 }
@@ -283,6 +286,10 @@ function draftFrom(q: Question | undefined, t: Translate): Draft {
       q?.type === 'slider'
         ? (q.config as SliderConfig)
         : { leftLabel: t('admin.leftDefault'), midLabel: t('admin.midDefault'), rightLabel: t('admin.rightDefault') },
+    grid:
+      q?.type === 'grid'
+        ? (q.config as GridConfig)
+        : { xLeftLabel: '', xRightLabel: '', yBottomLabel: '', yTopLabel: '' },
     options:
       q && (q.type === 'radio' || q.type === 'checkbox') ? (q.config as ChoiceConfig).options : [tmpOption(), tmpOption()],
     placeholder: q?.type === 'text' ? (q.config as TextConfig).placeholder : '',
@@ -316,7 +323,9 @@ function QuestionEditor({
     const config =
       d.type === 'slider'
         ? d.slider
-        : isChoice
+        : d.type === 'grid'
+          ? d.grid
+          : isChoice
           ? { options: options.map((o) => ({ ...o, id: o.id.startsWith('new') ? undefined : o.id })) }
           : { placeholder: d.placeholder }
     await onSave({ type: d.type, prompt: d.prompt, config })
@@ -334,7 +343,7 @@ function QuestionEditor({
           value={d.type}
           onChange={(v) => update({ type: v as QuestionType })}
         >
-          {(['slider', 'radio', 'checkbox', 'text'] as const).map((type) => (
+          {QUESTION_TYPES.map((type) => (
             <RadioListItem key={type} value={type} label={t(`admin.type.${type}`)} />
           ))}
         </RadioList>
@@ -376,6 +385,60 @@ function QuestionEditor({
               value={d.slider.vibesRight}
               onChange={(vibesRight) => update({ slider: { ...d.slider, vibesRight } })}
             />
+          </VStack>
+        )}
+
+        {d.type === 'grid' && (
+          <VStack gap={2}>
+            <Text color="secondary" type="supporting">
+              {t('admin.gridHint')}
+            </Text>
+            <HStack gap={2} wrap="wrap">
+              {(['xLeftLabel', 'xRightLabel'] as const).map((k) => (
+                <TextInput
+                  key={k}
+                  label={t(`admin.${k}`)}
+                  placeholder={t(`admin.${k}Example`)}
+                  value={d.grid[k]}
+                  onChange={(v) => update({ grid: { ...d.grid, [k]: v } })}
+                />
+              ))}
+            </HStack>
+            <HStack gap={2} wrap="wrap">
+              {(['yBottomLabel', 'yTopLabel'] as const).map((k) => (
+                <TextInput
+                  key={k}
+                  label={t(`admin.${k}`)}
+                  placeholder={t(`admin.${k}Example`)}
+                  value={d.grid[k]}
+                  onChange={(v) => update({ grid: { ...d.grid, [k]: v } })}
+                />
+              ))}
+            </HStack>
+          </VStack>
+        )}
+
+        {d.type === 'grid' && vibeEnabled && (
+          <VStack gap={2}>
+            <Text weight="semibold">🚬😈🐭 {t('admin.vibePoints')}</Text>
+            <Text color="secondary" type="supporting">
+              {t('admin.vibeGridHint')}
+            </Text>
+            {(
+              [
+                ['vibesLeft', 'admin.vibeLeftEnd', d.grid.xLeftLabel || '←'],
+                ['vibesRight', 'admin.vibeRightEnd', d.grid.xRightLabel || '→'],
+                ['vibesBottom', 'admin.vibeBottomEnd', d.grid.yBottomLabel || '↓'],
+                ['vibesTop', 'admin.vibeTopEnd', d.grid.yTopLabel || '↑'],
+              ] as const
+            ).map(([k, key, label]) => (
+              <VibeWeights
+                key={k}
+                label={t(key, { label })}
+                value={d.grid[k]}
+                onChange={(v) => update({ grid: { ...d.grid, [k]: v } })}
+              />
+            ))}
           </VStack>
         )}
 
@@ -469,6 +532,10 @@ function draftSummary(d: WhiteboardDraft): string {
   if (d.type === 'slider') {
     const c = d.config as SliderConfig
     return [c.leftLabel, c.midLabel, c.rightLabel].filter(Boolean).join(' · ')
+  }
+  if (d.type === 'grid') {
+    const c = d.config as GridConfig
+    return [c.xLeftLabel, c.xRightLabel, c.yBottomLabel, c.yTopLabel].filter(Boolean).join(' · ')
   }
   if (d.type === 'radio' || d.type === 'checkbox') return (d.config as ChoiceConfig).options.map((o) => o.label).join(' · ')
   return (d.config as TextConfig).placeholder

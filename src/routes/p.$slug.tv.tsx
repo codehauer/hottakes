@@ -6,8 +6,10 @@ import { useI18n } from '~/lib/i18n'
 import { VIBE_EMOJI, dominantVibe, totalOf } from '~/lib/trinity'
 import {
   SLIDER_MAX,
+  SLIDER_MID,
   VIBES,
   type ChoiceConfig,
+  type GridConfig,
   type QuestionResult,
   type QuestionType,
   type SliderConfig,
@@ -15,6 +17,7 @@ import {
 } from '~/lib/types'
 import { useAbsoluteUrl } from '~/components/ShareTools'
 import { GitHubLink } from '~/components/GitHubLink'
+import { GridPlane, gridPos } from '~/components/GridPad'
 
 /**
  * Fullscreen, hands-off dashboard for a TV: rotates through one slide per answered
@@ -37,7 +40,7 @@ type Slide =
   | { key: 'vibes'; kind: 'vibes'; ms: number }
   | { key: 'join'; kind: 'join'; ms: number }
 
-const TYPE_EMOJI: Record<QuestionType, string> = { slider: '🎚️', radio: '🔘', checkbox: '☑️', text: '💬' }
+const TYPE_EMOJI: Record<QuestionType, string> = { slider: '🎚️', grid: '🧭', radio: '🔘', checkbox: '☑️', text: '💬' }
 
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0)
 const vars = (o: Record<string, string | number>) => o as CSSProperties
@@ -520,6 +523,8 @@ function SlideView({
       />
       {q.type === 'slider' ? (
         <SliderSlide result={result} />
+      ) : q.type === 'grid' ? (
+        <GridSlide result={result} />
       ) : q.type === 'text' ? (
         <TextSlide result={result} />
       ) : (
@@ -618,6 +623,35 @@ function SliderSlide({ result }: { result: QuestionResult }) {
         <span>{c.midLabel}</span>
         <span>{c.rightLabel}</span>
       </div>
+    </div>
+  )
+}
+
+function GridSlide({ result }: { result: QuestionResult }) {
+  const { t } = useI18n()
+  const entered = useEntered(400)
+  const points = result.points ?? []
+  const avg = result.averagePoint ?? { x: SLIDER_MID, y: SLIDER_MID }
+  // Spread the dots' entrance over ~1.5s whatever their number.
+  const stagger = Math.min(80, 1500 / Math.max(1, points.length))
+  return (
+    <div className="tv-grid tv-rise" style={vars({ '--i': 2 })}>
+      <GridPlane config={result.question.config as GridConfig} className="ht-grid--tv">
+        {points.map((p, i) => (
+          <span
+            key={i}
+            className="tv-grid-dot"
+            style={{ ...gridPos(p), opacity: entered ? 1 : 0, transitionDelay: `${300 + i * stagger}ms` }}
+          />
+        ))}
+        <span
+          className="tv-avg tv-avg--grid"
+          title={t('results.average')}
+          style={{ ...gridPos(entered ? avg : { x: SLIDER_MID, y: SLIDER_MID }), opacity: entered ? 1 : 0 }}
+        >
+          Ø
+        </span>
+      </GridPlane>
     </div>
   )
 }

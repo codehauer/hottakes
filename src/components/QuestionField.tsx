@@ -5,12 +5,15 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { VStack } from '@astryxdesign/core/VStack'
 import { Text } from '@astryxdesign/core/Text'
 import { useI18n } from '~/lib/i18n'
+import { GridInput } from './GridPad'
 import {
   SLIDER_MAX,
   SLIDER_MID,
   SLIDER_MIN,
+  isGridPoint,
   type AnswerValue,
   type ChoiceConfig,
+  type GridConfig,
   type Question,
   type SliderConfig,
   type TextConfig,
@@ -49,6 +52,24 @@ export function QuestionField({
           {!touched && (
             <Text color="secondary" type="supporting">
               {t('guest.sliderHint')}
+            </Text>
+          )}
+        </VStack>
+      )
+    }
+    case 'grid': {
+      const touched = isGridPoint(value)
+      return (
+        <VStack gap={2}>
+          <GridInput
+            config={question.config as GridConfig}
+            value={touched ? value : undefined}
+            onChange={onChange}
+            label={label}
+          />
+          {!touched && (
+            <Text color="secondary" type="supporting">
+              {t('guest.gridHint')}
             </Text>
           )}
         </VStack>

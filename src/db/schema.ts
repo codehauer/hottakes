@@ -22,7 +22,7 @@ export const questions = sqliteTable(
       .notNull()
       .references(() => surveys.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
-    type: text('type', { enum: ['slider', 'radio', 'checkbox', 'text'] }).$type<QuestionType>().notNull(),
+    type: text('type', { enum: ['slider', 'grid', 'radio', 'checkbox', 'text'] }).$type<QuestionType>().notNull(),
     prompt: text('prompt').notNull(),
     config: text('config', { mode: 'json' }).$type<QuestionConfig>().notNull(),
   },

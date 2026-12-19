@@ -55,6 +55,7 @@ const en = {
   "admin.editQuestion": "Edit question",
   "admin.type": "Answer type",
   "admin.type.slider": "Slider",
+  "admin.type.grid": "2D scale",
   "admin.type.radio": "Single choice",
   "admin.type.checkbox": "Multiple choice",
   "admin.type.text": "Free text",
@@ -66,6 +67,16 @@ const en = {
   "admin.leftDefault": "Totally disagree",
   "admin.midDefault": "Meh",
   "admin.rightDefault": "Totally agree",
+  "admin.gridHint":
+    "Guests drag a point inside a square. Name both ends of each axis.",
+  "admin.xLeftLabel": "Left end (x axis)",
+  "admin.xRightLabel": "Right end (x axis)",
+  "admin.yBottomLabel": "Bottom end (y axis)",
+  "admin.yTopLabel": "Top end (y axis)",
+  "admin.xLeftLabelExample": "Politically left",
+  "admin.xRightLabelExample": "Politically right",
+  "admin.yBottomLabelExample": "Poor",
+  "admin.yTopLabelExample": "Rich",
   "admin.options": "Options",
   "admin.option": "Option {n}",
   "admin.addOption": "Add option",
@@ -80,6 +91,10 @@ const en = {
     "Free-text answers can’t be scored and don’t count towards the vibe.",
   "admin.vibeLeftEnd": "Left end ({label})",
   "admin.vibeRightEnd": "Right end ({label})",
+  "admin.vibeBottomEnd": "Bottom end ({label})",
+  "admin.vibeTopEnd": "Top end ({label})",
+  "admin.vibeGridHint":
+    "Points at each end of both axes. Each axis blends its two ends like a slider, and both axes add up.",
   "admin.vibeCounts": "Counts towards vibe",
   "admin.vibeNoWeights":
     "The vibe check is on, but no question awards vibe points yet. Edit a slider or choice question to set them.",
@@ -129,6 +144,8 @@ const en = {
   "guest.answerSomething": "Answer at least one question.",
   "guest.question": "Question {n} of {total}",
   "guest.optional": "Skip whatever you like.",
+  "guest.gridHint":
+    "Tap or drag inside the square to answer — untouched counts as skipped.",
   "guest.sliderHint":
     "Drag the slider to answer — untouched counts as skipped.",
 
@@ -242,6 +259,7 @@ const de: Record<MessageKey, string> = {
   "admin.editQuestion": "Frage bearbeiten",
   "admin.type": "Antworttyp",
   "admin.type.slider": "Schieberegler",
+  "admin.type.grid": "2D-Skala",
   "admin.type.radio": "Einfachauswahl",
   "admin.type.checkbox": "Mehrfachauswahl",
   "admin.type.text": "Freitext",
@@ -253,6 +271,16 @@ const de: Record<MessageKey, string> = {
   "admin.leftDefault": "Stimme gar nicht zu",
   "admin.midDefault": "Egal",
   "admin.rightDefault": "Stimme voll zu",
+  "admin.gridHint":
+    "Gäste ziehen einen Punkt in einem Quadrat. Benenne beide Enden jeder Achse.",
+  "admin.xLeftLabel": "Linkes Ende (x-Achse)",
+  "admin.xRightLabel": "Rechtes Ende (x-Achse)",
+  "admin.yBottomLabel": "Unteres Ende (y-Achse)",
+  "admin.yTopLabel": "Oberes Ende (y-Achse)",
+  "admin.xLeftLabelExample": "Politisch links",
+  "admin.xRightLabelExample": "Politisch rechts",
+  "admin.yBottomLabelExample": "Arm",
+  "admin.yTopLabelExample": "Reich",
   "admin.options": "Optionen",
   "admin.option": "Option {n}",
   "admin.addOption": "Option hinzufügen",
@@ -267,6 +295,10 @@ const de: Record<MessageKey, string> = {
     "Freitext-Antworten lassen sich nicht bewerten und zählen nicht zum Vibe.",
   "admin.vibeLeftEnd": "Linkes Ende ({label})",
   "admin.vibeRightEnd": "Rechtes Ende ({label})",
+  "admin.vibeBottomEnd": "Unteres Ende ({label})",
+  "admin.vibeTopEnd": "Oberes Ende ({label})",
+  "admin.vibeGridHint":
+    "Punkte an jedem Ende beider Achsen. Jede Achse mischt ihre beiden Enden wie ein Regler, beide Achsen werden addiert.",
   "admin.vibeCounts": "Zählt zum Vibe",
   "admin.vibeNoWeights":
     "Der Vibe-Check ist an, aber noch keine Frage vergibt Vibe-Punkte. Bearbeite eine Regler- oder Auswahlfrage, um sie festzulegen.",
@@ -319,6 +351,8 @@ const de: Record<MessageKey, string> = {
   "guest.answerSomething": "Beantworte mindestens eine Frage.",
   "guest.question": "Frage {n} von {total}",
   "guest.optional": "Überspring, was du willst.",
+  "guest.gridHint":
+    "Tippe oder zieh im Quadrat, um zu antworten – unberührt zählt als übersprungen.",
   "guest.sliderHint":
     "Zieh den Regler, um zu antworten – unberührt zählt als übersprungen.",
 
